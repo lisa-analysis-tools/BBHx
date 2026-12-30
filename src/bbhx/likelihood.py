@@ -794,12 +794,7 @@ class HeterodynedLikelihood(BBHxParallelModule):
         waveform_kwargs_tmp = waveform_kwargs.copy()
         # waveform_kwargs_tmp["direct"] = False
 
-        # TODO: maybe don't do this direct?
         self.h_outer = self.template_gen(*params, **waveform_kwargs_tmp)
-
-        # TODO: trapz?
-        # if self.xp.any(self.h_outer):
-        #     breakpoint()
 
         self.outer_h_h = 4 * self.df * self.xp.sum((self.h_outer.conj() * self.h_outer) / self.S_n_outer, axis=(-1, -2))
         self.outer_d_h = 4 * self.df * self.xp.sum((self.h_outer.conj() * self.d_outer) / self.S_n_outer, axis=(-1, -2))
@@ -813,7 +808,8 @@ class HeterodynedLikelihood(BBHxParallelModule):
         fix = (tmp_outer_lower_edge_h_h.real > 0.001) | (tmp_outer_upper_edge_h_h.real > 0.001) | (tmp_outer_lower_edge_d_h.real > 0.001) | (tmp_outer_upper_edge_d_h.real > 0.001)
         if self.xp.any(fix):
             # The template reaches beyond the buffer: reject it. The log-likelihood is
-            # -5e299, with and without phase maximization.
+            # -5e299, with and without phase maximization. For the threshold see
+            # docs/source/general/todos.rst
             self.outer_h_h[fix] = 1e300
             self.outer_d_h[fix] = 0.0
             
@@ -1061,10 +1057,6 @@ class NewHeterodynedLikelihood(BBHxParallelModule):
             ValueError: A sparse-bin index above ``length_f_het`` but below ``1e4``.
         """
 
-        # TODO: need this?
-        # if self.backend.uses_cupy:
-        #     self.xp.cuda.runtime.setDevice(self.gpu)
-            
         reference_template_params = np.atleast_2d(reference_template_params)
         # add the necessary kwargs for the initial template generation process.
         template_gen_kwargs["squeeze"] = False

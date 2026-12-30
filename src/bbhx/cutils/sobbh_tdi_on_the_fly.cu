@@ -685,13 +685,12 @@ void SOBBHComputationGroup::sobbh_wdm_het_get_fstat_ll_wrap(
 // between CPU and GPU; CUDA_KERNEL launchers are guarded by __CUDACC__ and the
 // CPU branch of each wrap drives the same workers serially.
 //
-// NOTE: GB's gb_signal_het_* GPU branch is still a TODO/throw; the SOBBH port
-// goes one step further and provides an actual (untested-on-this-host) GPU
-// path -- block-per-binary, the per-binary math on THREAD_ZERO with working
+// NOTE: the GPU path of this port has never been run. It is
+// block-per-binary, the per-binary math on THREAD_ZERO with working
 // buffers in a launcher-allocated GLOBAL scratch arena (the per-binary
 // polyphase/bin-fold buffers exceed the shared-memory ceiling at realistic
-// grids, which is exactly why the GB version punted). The CPU path is the
-// validated reference; the GPU path mirrors it line-for-line via the macros.
+// grids). The CPU path is the validated reference; the GPU path mirrors it
+// line-for-line via the macros.
 // ============================================================================
 
 #ifndef N_PARAMS_MAX

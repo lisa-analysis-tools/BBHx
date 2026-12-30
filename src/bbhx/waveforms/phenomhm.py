@@ -448,7 +448,7 @@ class PhenomHMAmpPhase(BBHxParallelModule):
             self._initialize_waveform_container()
 
         else:
-            # TODO: add sanity checks for buffer size like response
+            # the size is not checked: see docs/source/general/todos.rst
             self.waveform_carrier = out_buffer
 
         # initialize frequencies if not given
@@ -637,7 +637,7 @@ class PhenomHMAmpPhase(BBHxParallelModule):
 
         # interpolating. Need to adjust frequency bounds
         if not direct:
-            # TODO: must check if this is accurate enough!!!!!!!
+            # The error of the 500 s was never measured: see docs/source/general/todos.rst
 
             # PURPOSE: NEED TO REMOVE FREQUENCIES WHERE ORBIT INFO DOES NOT EXIST
             # get start of available information

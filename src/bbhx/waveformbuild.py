@@ -533,29 +533,12 @@ class BBHWaveformFD(BBHxParallelModule):
             Analysis Tools orbit files hold SSB-ecliptic positions whatever their
             ``frame`` label; Mojito ``L1Orbits`` loaded with ``frame="icrs"`` do not).
             The merger arrival time does not follow the sky position at fixed
-            ``t_ref`` the way the LISA Analysis Tools time-domain response does (open TODO
-            in the method body).
+            ``t_ref`` the way the LISA Analysis Tools time-domain response does (see
+            :doc:`/general/todos`).
         """
 
-        # TODO(2026-10-12, sky-mode verification): the merger ARRIVAL time of
-        # this FD response does not follow the sky position at fixed ``t_ref``
-        # the way the LISA Analysis Tools time-domain response (pyResponseTDI)
-        # does. Measured with the 22 mode on the stock equal-arm orbits:
-        #   * two skies at the same t_ref: the arrival shifts by about MINUS
-        #     TWICE the physical retardation difference (n2 - n1) . r_c / c
-        #     (expected: plus one times it);
-        #   * a LISA-frame sky-mode hop (SSB_to_LISA -> hop -> LISA_to_SSB,
-        #     which moves t_ref by dt_hop so the DETECTOR time is fixed) only
-        #     matches the original after shifting the hopped template back by
-        #     -dt_hop, i.e. ``t_ref`` behaves like a LISA-frame time here.
-        # Suspect: Response.cu applies exp(-i phaseRdelay) to the transfer
-        # functions AND adds +phaseRdelay to ``phases`` (response_modes), and
-        # WaveformBuild.cu conjugates the product -- the two orbital-delay
-        # factors do not cancel/combine as intended. Not on the production
-        # (time-domain) path; the SSB<->LISA transforms themselves are verified
-        # against pyResponseTDI (tests/test_frame_transform.py and LAT
-        # tests/test_skymodehop.py). Decide the intended t_ref convention and
-        # add a two-sky arrival-time test when this is fixed.
+        # The merger arrival time does not follow the sky position at fixed ``t_ref``:
+        # measured numbers and the suspected cause are in docs/source/general/todos.rst
         # make sure everything is at least a 1D array
         m1 = np.atleast_1d(m1)
         m2 = np.atleast_1d(m2)
@@ -571,8 +554,7 @@ class BBHWaveformFD(BBHxParallelModule):
 
         self.num_bin_all = len(m1)
 
-        # TODO: add sanity checks for t_start, t_end
-        # how to set up time limits
+        # how to set up time limits (not checked: see docs/source/general/todos.rst)
         if shift_t_limits is False:
             warnings.warn(
                 "Deprecated: shift_t_limits. Previously shift_t_limits defaulted to False. This option is now removed and permanently set to shift_t_limits=True."
@@ -929,7 +911,6 @@ class BBHWaveformFD(BBHxParallelModule):
 
         start_and_end = self.xp.asarray([freqs_shaped[:, 0], freqs_shaped[:, -1],]).T
 
-        # TODO: use 2D version
         inds_start_and_end = self.xp.asarray(
             [
                 self.xp.searchsorted(data_freqs, temp, side="right")

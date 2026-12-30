@@ -51,8 +51,7 @@ class LISATDIResponse(BBHxParallelModule):
     must therefore be expressed in the frame of the orbit data, and that frame must be
     the ecliptic for the analytic delay to agree with it (true for the packaged LISA
     Analysis Tools orbit files, whose positions are SSB-ecliptic whatever their ``frame``
-    label). See the TODOs on the orbital-delay convention in ``Response.cu`` and
-    :meth:`bbhx.waveformbuild.BBHWaveformFD.__call__`.
+    label). The page :doc:`/general/todos` has the open questions on this convention.
 
     This class has GPU capability.
 

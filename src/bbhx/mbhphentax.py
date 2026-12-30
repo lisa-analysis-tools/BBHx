@@ -14,6 +14,9 @@ sprint's MBH-physics owner, home of :class:`bbhx.mbhtdionfly.MBHTDIonFly` and th
 
 Plus the phentax sampling<->waveform transform containers.
 
+lisatools has newer copies of these classes and does not use this module in its stock fits.
+Whether it stays is open: see docs/source/general/todos.rst
+
 ``phentax`` (external, ``asantini29/phentax``, not on PyPI) installs via the
 ``phentax`` extra (``pip install 'bbhx[phentax]'``); it is imported lazily so
 this module is importable without it.
@@ -47,7 +50,6 @@ MBH_TDIONFLY_TOL = 1e-12
 MBH_TDIONFLY_COARSE_SCALE = 48.0
 
 
-# TODO check: keep/remove/document -- not in the runs; sole user get_mbh_phentax_response_wrapper
 class IMRPhenomTHMWaveform:
     """LISA-side IMRPhenomTHM (phentax) waveform generator.
 
@@ -197,7 +199,6 @@ class IMRPhenomTHMWaveform:
         return hp + 1j * hx
 
 
-# TODO check: keep/remove/document -- unused by the runs; only importer: a legacy LAT settings file
 def get_mbh_phentax_response_wrapper(
     *,
     Tobs: float,
@@ -261,7 +262,6 @@ def get_mbh_phentax_response_wrapper(
     return wave_gen
 
 
-# TODO check: keep/remove/document -- unused by the runs; only importer: a legacy LAT settings file
 class MBHWaveWrap:
     """Run the cached MBH ResponseWrapper and project to the run's domain.
 
@@ -301,7 +301,6 @@ class MBHWaveWrap:
         )
 
 
-# TODO check: keep/remove/document -- superseded by LAT erebor/wrappers.py copy; no importer
 def get_mbh_tdionfly_gen(
     *,
     dt: float,
@@ -365,7 +364,6 @@ def get_mbh_tdionfly_gen(
     return gen
 
 
-# TODO check: keep/remove/document -- superseded by LAT erebor/wrappers.py copy; no importer
 class MBHTDIonFlyWaveWrap:
     """Adapter: :class:`bbhx.mbhtdionfly.MBHTDIonFly` TD output -> run-domain signal.
 
@@ -421,7 +419,6 @@ class MBHTDIonFlyWaveWrap:
         )
 
 
-# TODO check: keep/remove/document -- unused by the runs; only importer: a legacy LAT settings file
 def make_mbh_phentax_transform_container() -> TransformContainer:
     """Sampling-basis -> waveform-basis transform for the legacy phentax MBH path.
 
@@ -472,7 +469,6 @@ MBH_TDIONFLY_SAMPLED_BASIS = [
 ]
 
 
-# TODO check: keep/remove/document -- no caller; basis order differs from MBHTDIonFlyWaveWrap's
 def make_mbh_tdionfly_transform_container() -> TransformContainer:
     """Sampling-basis -> waveform-basis transform for the TDI-on-the-fly path.
 

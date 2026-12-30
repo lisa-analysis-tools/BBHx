@@ -48,7 +48,7 @@ lookup (`SOBBHLookupRouter`).
 | `src/bbhx/response/fastfdresponse.py` | `LISATDIResponse`: fast FD LISA response (Marsat/Baghi), reads spacecraft positions from a `lisatools.detector.Orbits`. |
 | `src/bbhx/likelihood.py` | `Likelihood` (direct), `HeterodynedLikelihood`, `NewHeterodynedLikelihood` (GPU-only multi-reference), `searchsorted2d_vec`. |
 | `src/bbhx/mbhtdionfly.py` | `MBHTDIonFly`: time-domain MBH TDI on the fly (phentax amp/phase + `lisatools.response.tdionfly.TDTDIonTheFly`). |
-| `src/bbhx/mbhphentax.py` | Legacy phentax adapters (`IMRPhenomTHMWaveform`, `MBHWaveWrap`, `MBHTDIonFlyWaveWrap`, builders, transform containers), moved here from LAT settings files on 2026-07-01. All are TODO-tagged: the only importer is LAT `global_fit_input/mbh_phentax_only_global_fit_settings.py`, and LAT's stock recipes use their own copies in `stock/erebor/wrappers.py`. |
+| `src/bbhx/mbhphentax.py` | Legacy phentax adapters (`IMRPhenomTHMWaveform`, `MBHWaveWrap`, `MBHTDIonFlyWaveWrap`, builders, transform containers), moved here from LAT settings files on 2026-07-01. The only importer is LAT `global_fit_input/mbh_phentax_only_global_fit_settings.py`, and LAT's stock recipes use their own copies in `stock/erebor/wrappers.py`. |
 | `src/bbhx/sobbhtdionfly.py` | `SOBBHTDIonFly`: time-domain SOBBH TDI on the fly (PN amp/phase from `lisatools.sources.sobbh.waveform.SOBBHWaveform`). |
 | `src/bbhx/sobbhcomps.py` | `SOBBHWDMComputations`: thin routing subclass of `lisatools.chunked_het.WDMComputationsBase` for the SOBBH chunked-heterodyne likelihood. |
 | `src/bbhx/jax/sources/sobbh.py` | `JaxSOBBHSource`: JAX PN amp/phase/frequency source; loads a `sobbhtaylert3.py` prototype at first use (not in BBHx; `$SOBBH_TAYLOR_T3_PATH`, LAT keeps `scripts/sobbh/sobbhtaylert3.py`). |
@@ -298,10 +298,10 @@ other LISA Analysis Tools repo (GBGPU, FastEMRIWaveforms, Eryn, lisa-on-gpu) imp
 - **FD response frame:**
   - the transfer functions use the orbit file's spacecraft positions, while the
     orbital-delay phase uses an analytic circular ecliptic orbit (`Response.cu`,
-    `// TODO: fix`); `lam` / `beta` agree with both only for ecliptic orbit data (the
+    see `docs/source/general/todos.rst`); `lam` / `beta` agree with both only for ecliptic orbit data (the
     packaged LAT orbit files are SSB-ecliptic whatever their `frame="icrs"` label);
-  - `phaseRdelay` is applied to both the transfer functions and the phases (open TODO);
-  - `BBHWaveformFD.__call__` carries a TODO on the merger arrival time vs sky position;
+  - `phaseRdelay` is applied to both the transfer functions and the phases, and the merger
+    arrival time does not follow the sky position (same page);
   - `LISATDIResponse(orbits=None)` builds `EqualArmlengthOrbits()` with the default
     backend resolution, then asserts that its flavor matches, so pass orbits explicitly.
 - **TDI-on-the-fly sky frame:** `MBHTDIonFly` / `SOBBHTDIonFly` read `(ra, dec, psi)` in

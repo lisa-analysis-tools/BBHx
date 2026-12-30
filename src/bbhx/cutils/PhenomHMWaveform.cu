@@ -66,7 +66,6 @@ double SimRingdownCW_KAPPA(double jf, int l, int m)
 /*
  * Dimensionless QNM Frequencies: Note that name encodes date of writing
  */
-/*TODO: Make the function arg comments compatible with doxygen*/
 CUDA_CALLABLE_MEMBER
 cmplx SimRingdownCW_CW07102016(double kappa, /* Domain mapping for  remnant BH's spin (Dimensionless) */
                                int l,        /* Polar eigenvalue */
@@ -1462,7 +1461,7 @@ double PhenomUtilsFDamp0(
  * Enforce that m1 >= m2 and swap spins accordingly.
  * Enforce that the primary object (heavier) is indexed by 1.
  * To be used with aligned-spin waveform models.
- * TODO: There is another function for precessing waveform models
+ * LALSimulation has another function for precessing waveform models.
  */
 CUDA_CALLABLE_MEMBER
 int PhenomInternal_AlignedSpinEnforcePrimaryIsm1(
@@ -1950,7 +1949,6 @@ void get_phenomd_ringdown_frequencies(
     int num_segs)
 {
 
-    // TODO: constant memory?
     int start, increment;
 
 #ifdef __CUDACC__
@@ -1971,7 +1969,7 @@ void get_phenomd_ringdown_frequencies(
         
         if (ind >= num_segs)
         {
-            // TODO: this right with num_segs
+            // beyond the table: see docs/source/general/todos.rst
             printf("Asking for spin over grid (bin num: %d), %e\n", binNum, finspin);
             continue;
         }
@@ -2495,8 +2493,7 @@ void get_amp(double *amp, double freq_geom, int ell, int mm, PhenomHMStorage *pH
     HMamp_term1 = 1.0;
     HMamp_term2 = 1.0;
 
-    // HACK to fix equal black hole case producing NaNs.
-    // More elegant solution needed.
+    // With equal bodies the amplitude of the odd-m modes is zero, and the ratio below would be 0/0.
     if (beta_term1 == 0.)
     {
         beta = 0.;
@@ -2724,8 +2721,6 @@ void IMRPhenomHMCore(
     int run_phenomd)
 {
 
-    // TODO: run_phenomd int -> bool
-
     // set phi_ref to zero
     double phi_ref = 0.0;
     double t0, amp0, phi0;
@@ -2824,7 +2819,7 @@ void IMRPhenomHMCore(
 
     /* Compute the amplitude pre-factor */
     // amp0 is passed into this function as a pointer.This is for compatibility with GPU.
-    amp0 = PhenomUtilsFDamp0(Mtot, distance); // TODO check if this is right units
+    amp0 = PhenomUtilsFDamp0(Mtot, distance); // units: see docs/source/general/todos.rst
     double M_tot_sec = (pHM->m1 + pHM->m2) * MTSUN_SI;
 
     if (run_phenomd)

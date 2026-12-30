@@ -22,3 +22,9 @@
    bbhx_tutorial
    sobbh_tutorial
    mbh_tdionfly_tutorial
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Contribute:
+
+   general/todos
