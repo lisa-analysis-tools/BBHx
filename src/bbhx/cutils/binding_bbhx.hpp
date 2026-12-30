@@ -22,6 +22,7 @@
 // x array against GBT's generic ninterps-flat solver, so the local
 // copy was deleted. GBT's headers come in via the ${GBT_CUTILS}
 // include path on the cbbhx targets.
+#include <cstdint>
 #include "Interpolate.hh"       // GBT: interpolate, fit_cubic_spline_thomas,
                                  // eval_wrap, + #includes InterpolateDevice.hh
                                  // (CubicSpline class for CubicSplineWrap)
@@ -248,7 +249,7 @@ class BBHxComputationWrap : public ReturnPointerBase {
         array_type<std::complex<double>> h_h,
         array_type<std::complex<double>> dataChannels,
         array_type<double> noise_weight_times_df,
-        array_type<long> templateChannels_ptrs,
+        array_type<int64_t> templateChannels_ptrs,
         array_type<int> inds_start,
         array_type<int> ind_lengths,
         int data_stream_length, int numBinAll, int nChannels, int device)
@@ -333,14 +334,14 @@ class BBHxComputationWrap : public ReturnPointerBase {
     // ---- WaveformBuild.hh wrappers (migrated from bbhwaveformbuild.pyx) ----
 
     void InterpTDI_wrap(
-        array_type<long> templateChannels_ptrs,
+        array_type<int64_t> templateChannels_ptrs,
         array_type<double> dataFreqs,
         array_type<double> freqs,
         array_type<double> propArrays,
         array_type<double> c1, array_type<double> c2, array_type<double> c3,
         array_type<double> t_start, array_type<double> t_end,
         int length, int data_length, int numBinAll, int numModes,
-        array_type<long> inds_ptrs,
+        array_type<int64_t> inds_ptrs,
         array_type<int> inds_start,
         array_type<int> ind_lengths)
     {
@@ -457,7 +458,7 @@ class BBHxComputationWrap : public ReturnPointerBase {
         array_type<double> c1, array_type<double> c2, array_type<double> c3,
         array_type<double> t_start, array_type<double> t_end,
         int length, int data_length, int numBinAll, int numModes,
-        array_type<long> inds_ptrs,
+        array_type<int64_t> inds_ptrs,
         array_type<int> inds_start,
         array_type<int> ind_lengths,
         double df,
