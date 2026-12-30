@@ -22,8 +22,14 @@ typedef struct tagd_transferL_holder
     double phaseRdelay;
 } d_transferL_holder;
 
-class FastLISAResponse : public AddOrbits{
+// Holds its own Orbits object, built from the arrays of a lisatools orbits instance.
+class FastLISAResponse{
   public:
+    Orbits *orbits = NULL;
+
+    void add_orbit_information(double dt_, int N_, double *n_arr_, double *L_arr_, double *x_arr_, int *links_, int *sc_r_, int *sc_e_, double armlength_);
+    void dealloc();
+
     void LISA_response(
     double *response_out,
     int *ells_in,

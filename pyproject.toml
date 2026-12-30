@@ -2,7 +2,7 @@
 [build-system]
 build-backend = "scikit_build_core.build"
 
-requires = [ "cython", "numpy", "scikit-build-core", "gpubackendtools", "lisaanalysistools>=1.2.0"]
+requires = [ "cython", "numpy", "scikit-build-core", "gpubackendtools>=0.1.1", "lisaanalysistools>=1.2.1"]
 
 [project]
 name = "bbhx" #@NAMESUFFIX@
@@ -24,16 +24,15 @@ authors = [
   { name = "Niels Warburton" },
   { name = "Scott Hughes" },
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 
 classifiers = [
   "Environment :: GPU :: NVIDIA CUDA",
-  "License :: OSI Approved :: MIT License",
+  "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
   "Natural Language :: English",
   "Programming Language :: C++",
   "Programming Language :: Cython",
   "Programming Language :: Python :: 3 :: Only",
-  "Programming Language :: Python :: 3.9",
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
@@ -44,7 +43,7 @@ classifiers = [
 dynamic = [ "version" ]
 
 dependencies = [
-  "exceptiongroup; python_version<'3.11'", # To access ExceptionGroup with Python 3.9 and 3.10
+  "exceptiongroup; python_version<'3.11'", # To access ExceptionGroup with Python 3.10
   "h5py",
   "jsonschema",                            # To validate content of file registry
   "lisaconstants",
@@ -82,7 +81,6 @@ optional-dependencies.sampling = [
   "eryn",
   "fastlisaresponse",
   "lisaanalysistools",
-  "lisatools",
 ]
 
 optional-dependencies.testing = [

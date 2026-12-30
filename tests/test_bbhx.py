@@ -161,6 +161,126 @@ class WaveformTest(unittest.TestCase):
         self.assertTrue(np.all(~np.isnan(response.phase)))
         self.assertTrue(np.all(~np.isnan(response.tf)))
 
+    def _run_response(self, response, phenomhm):
+        """Transfer functions of ``response`` for the last run of ``phenomhm``."""
+        response(
+            phenomhm.freqs.copy(),
+            np.pi / 4,
+            np.pi / 6,
+            np.pi / 5,
+            np.pi / 7,
+            0.0,
+            phenomhm.freqs_shaped.shape[-1],
+            phase=phenomhm.phase.copy(),
+            tf=phenomhm.tf.copy(),
+            modes=phenomhm.modes,
+        )
+        return xp.asarray(
+            [response.transferL1, response.transferL2, response.transferL3]
+        )
+
+    def _phenomhm(self):
+        phenomhm = PhenomHMAmpPhase(force_backend=force_backend, run_phenomd=False)
+        phenomhm(
+            1e6, 5e5, 0.2, 0.4, 18e3 * PC_SI * 1e6, 0.0, 0.0, 0.8 * YRSID_SI, 1024
+        )
+        return phenomhm
+
+    def test_tdi2_factor(self):
+        # with equal arms, TDI 2 is TDI 1 times the same factor in every channel
+        phenomhm = self._phenomhm()
+        orbits = EqualArmlengthOrbits(force_backend=force_backend)
+        x = np.pi * phenomhm.freqs_shaped * orbits.armlength / C_SI
+        factor = -2.0j * xp.sin(4.0 * x) * xp.exp(4.0j * x)
+
+        for TDItag in ["AET", "XYZ"]:
+            tdi1, tdi2 = [
+                self._run_response(
+                    LISATDIResponse(
+                        TDItag=TDItag,
+                        tdi2=use_tdi2,
+                        orbits=orbits,
+                        force_backend=force_backend,
+                    ),
+                    phenomhm,
+                )
+                for use_tdi2 in [False, True]
+            ]
+            error = xp.abs(tdi2 - factor * tdi1).max() / xp.abs(tdi2).max()
+            self.assertLess(float(error), 1e-10)
+
+    def test_response_uses_its_current_orbits(self):
+        phenomhm = self._phenomhm()
+        short, long = [
+            EqualArmlengthOrbits(armlength=armlength, force_backend=force_backend)
+            for armlength in [2.0e9, 2.5e9]
+        ]
+        response = LISATDIResponse(orbits=long, force_backend=force_backend)
+        before = self._run_response(response, phenomhm)
+
+        response.orbits = short
+        after = self._run_response(response, phenomhm)
+        expected = self._run_response(
+            LISATDIResponse(orbits=short, force_backend=force_backend), phenomhm
+        )
+        self.assertTrue(bool(xp.all(after == expected)))
+        self.assertFalse(bool(xp.all(after == before)))
+
+    def test_response_against_the_light_travel_times(self):
+        """X, Y and Z of the (2, 2) mode, written out from the six links (TDI 1).
+
+        A link from spacecraft s to r compares the wave at the emission in s with the wave at the
+        reception in r. Delays are measured from the Sun, so this checks which arm is which and the
+        time at which the signal arrives (issue #27).
+        """
+        inc, lam, beta, psi = 0.7, 1.0, 0.3, 0.5
+        phenomhm = PhenomHMAmpPhase(force_backend=force_backend, run_phenomd=False)
+        phenomhm(
+            2e6, 8e5, 0.2, 0.4, 18e3 * PC_SI * 1e6, 0.0, 0.0, 0.8 * YRSID_SI, 1024, modes=[(2, 2)]
+        )
+        orbits = EqualArmlengthOrbits(force_backend=force_backend)
+        orbits.configure(linear_interp_setup=True)
+        response = LISATDIResponse(TDItag="XYZ", orbits=orbits, force_backend=force_backend)
+        phase = phenomhm.phase.copy()
+        response(
+            phenomhm.freqs.copy(), inc, lam, beta, psi, 0.0, 1024,
+            phase=phase.copy(), tf=phenomhm.tf.copy(), modes=[(2, 2)],
+        )
+        delay = (response.phase - phase).reshape(-1)
+        found = [
+            transfer.reshape(-1) * xp.exp(1j * delay)
+            for transfer in (response.transferL1, response.transferL2, response.transferL3)
+        ]
+
+        # the direction in which the wave travels, and its polarization tensor
+        k = -np.array([np.cos(beta) * np.cos(lam), np.cos(beta) * np.sin(lam), np.sin(beta)])
+        u = np.array([np.sin(lam), -np.cos(lam), 0.0])
+        v = np.array([-np.sin(beta) * np.cos(lam), -np.sin(beta) * np.sin(lam), np.cos(beta)])
+        p, q = np.cos(psi) * u + np.sin(psi) * v, np.cos(psi) * v - np.sin(psi) * u
+        up, down = [np.sqrt(5 / (64 * np.pi)) * (1 + x * np.cos(inc)) ** 2 for x in (1, -1)]
+        H = 0.5 * (up + down) * (np.outer(p, p) - np.outer(q, q))
+        H = H + 0.5j * (up - down) * (np.outer(p, q) + np.outer(q, p))
+        k, H = xp.asarray(k), xp.asarray(H)
+
+        t, omega = phenomhm.tf.reshape(-1), 2 * np.pi * phenomhm.freqs.reshape(-1) / C_SI
+        position = {i: orbits.get_pos(t, i) for i in (1, 2, 3)}
+        L = orbits.armlength
+        z = xp.exp(1j * omega * L)
+
+        def link(s, r):
+            n = position[r] - position[s]
+            n = n / xp.sqrt((n**2).sum(axis=1))[:, None]
+            stretch = 0.5 * ((n @ H) * n).sum(axis=1) / (1 - n @ k)
+            return stretch * (
+                xp.exp(1j * omega * (L + position[s] @ k)) - xp.exp(1j * omega * (position[r] @ k))
+            )
+
+        for channel, (a, b, c) in zip(found, ((1, 2, 3), (2, 3, 1), (3, 1, 2))):
+            there_and_back = link(c, a) + z * link(a, c) - link(b, a) - z * link(a, b)
+            expected = (1 - z**2) * there_and_back
+            error = xp.abs(channel - expected).max() / xp.abs(expected).max()
+            self.assertLess(float(error), 1e-2)
+
     def test_direct_likelihood(self):
         orbits = EqualArmlengthOrbits(force_backend=force_backend)
         orbits.configure(linear_interp_setup=True)

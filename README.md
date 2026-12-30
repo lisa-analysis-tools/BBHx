@@ -246,7 +246,7 @@ A (non-exhaustive) list of contributors to the FEW code can be found in [CONTRIB
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the GNU General Public License, version 3 or (at your option) any later version - see the [LICENSE](LICENSE) file for details.
 
 ## Citation
 

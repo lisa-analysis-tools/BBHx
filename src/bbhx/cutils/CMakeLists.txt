@@ -516,7 +516,8 @@ endif()
 
 
 
-# 0. Download lisa analysis tools c files.
+# 0. Copy the orbit code from the installed lisatools, and the header it needs
+# from the installed gpubackendtools, into the build directory.
 
 
 execute_process(
@@ -534,6 +535,13 @@ execute_process(
   OUTPUT_VARIABLE LISATOOLS_VERSION
   OUTPUT_STRIP_TRAILING_WHITESPACE)
 
+execute_process(
+  COMMAND "${PYTHON_EXECUTABLE}" -c "if True:
+    import gpubackendtools
+    print(gpubackendtools.__file__.split('/__init__.py')[0])"
+  OUTPUT_VARIABLE GBT_DIR
+  OUTPUT_STRIP_TRAILING_WHITESPACE)
+
 message(STATUS "LISATOOLS location is ${LISATOOLS_DIR}.")
 file(GLOB MY_FILES "${LISATOOLS_DIR}/cutils/*")
 message(STATUS "LISATOOLS Source files: ${MY_FILES}")
@@ -541,14 +549,14 @@ message(STATUS "LISATOOLS version: ${LISATOOLS_VERSION}")
 
 
 set(FILES_TO_COPY 
-  "${LISATOOLS_DIR}/cutils/global.hpp"
+  "${GBT_DIR}/cutils/gbt_global.h"
   "${LISATOOLS_DIR}/cutils/Detector.hpp"
   "${LISATOOLS_DIR}/cutils/Detector.cu"
 )
 
 foreach(FILE_TO_COPY IN LISTS FILES_TO_COPY)
   get_filename_component(NEW_FILE "${FILE_TO_COPY}" NAME)
-  file(COPY_FILE "${FILE_TO_COPY}" "${CMAKE_CURRENT_SOURCE_DIR}/${NEW_FILE}"
+  file(COPY_FILE "${FILE_TO_COPY}" "${CMAKE_CURRENT_BINARY_DIR}/${NEW_FILE}"
      RESULT copy_result)
   if(NOT copy_result EQUAL 0)
       message(FATAL_ERROR "Failed to copy file: ${copy_result} (${FILE_TO_COPY})")
@@ -584,25 +592,28 @@ if(BBHX_WITH_CPU)
   add_custom_command(
     OUTPUT "Detector.cxx"
     COMMENT "Copy Detector.cu to Detector.cxx"
-    COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/Detector.cu"
+    COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_BINARY_DIR}/Detector.cu"
             "${CMAKE_CURRENT_BINARY_DIR}/Detector.cxx"
-    DEPENDS "Detector.cu"
+    DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/Detector.cu"
     VERBATIM)
 
   python_add_library(bbhx_cpu_response MODULE WITH_SOABI Detector.cxx lisaresponse.cxx Response.cxx)
   apply_cpu_backend_common_options(response)
 
+  target_include_directories(bbhx_cpu_response PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+
   target_sources(bbhx_cpu_response PUBLIC FILE_SET HEADERS FILES
-                                        global.hpp Detector.hpp constants.h global.h Response.hh)
+                                        constants.h global.h Response.hh)
 
 endif()
 
 # III. Declare the GPU backend
 if(BBHX_WITH_GPU)
-  python_add_library(bbhx_gpu_response MODULE WITH_SOABI Detector.cu lisaresponse.cxx Response.cu)
+  python_add_library(bbhx_gpu_response MODULE WITH_SOABI "${CMAKE_CURRENT_BINARY_DIR}/Detector.cu" lisaresponse.cxx Response.cu)
   apply_gpu_backend_common_options(response)
+  target_include_directories(bbhx_gpu_response PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
   target_sources(bbhx_gpu_response PUBLIC FILE_SET HEADERS FILES
-                                       global.hpp Detector.hpp constants.h global.h Response.hh)
+                                       constants.h global.h Response.hh)
 
   set_property(TARGET bbhx_gpu_response PROPERTY CUDA_ARCHITECTURES ${BBHX_CUDA_ARCH})
   set_property(TARGET bbhx_gpu_response PROPERTY CUDA_SEPARABLE_COMPILATION ON)
@@ -613,11 +624,6 @@ if(BBHX_WITH_GPU)
           LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/python${PYTHON_VERSION_MAJOR}.${PYTHON_VERSION_MINOR}/site-packages/bbhx)        
 
 endif()
-
-# IV. Remove downloaded files. 
-file(REMOVE "./src/bbhx/cutils/Detector.cu")
-file(REMOVE "./src/bbhx/cutils/Detector.hpp")
-file(REMOVE "./src/bbhx/cutils/global.hpp")
 
 
 
