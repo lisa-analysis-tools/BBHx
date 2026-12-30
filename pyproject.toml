@@ -32,7 +32,7 @@ requires-python = ">=3.9"
 
 classifiers = [
   "Environment :: GPU :: NVIDIA CUDA",
-  "License :: OSI Approved :: MIT License",
+  "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
   "Natural Language :: English",
   "Programming Language :: C++",
   "Programming Language :: Cython",

@@ -101,5 +101,65 @@ class MBHTDIonFlyWaveformTest(unittest.TestCase):
         )
 
 
+class ChirpModes:
+    """Stands in for the mode generator: smooth chirps on a grid whose length depends on the binary."""
+
+    num_modes = 2
+
+    def compute_strain_components_amp_phase(
+        self, m1, m2, s1z, s2z, distance, phi_ref, inclination, psi, delta_t, t_min, t_ref
+    ):
+        m1, m2, distance, phi_ref, inc, t_min = (
+            np.atleast_1d(np.asarray(v, dtype=float))
+            for v in (m1, m2, distance, phi_ref, inclination, t_min)
+        )
+        counts = 1200 + (m1 / 1e4).astype(int)
+        times = np.zeros((len(m1), counts.max()))
+        mask = np.arange(counts.max()) < counts[:, None]
+        amp, phase = np.zeros((2, len(m1), 2, counts.max()))
+        for w, n in enumerate(counts):
+            t = times[w, :n] = np.linspace(t_min[w], 600.0, n)
+            f0 = 1e-3 * 2e6 / (m1[w] + m2[w])
+            for k in range(2):
+                ramp = 1 / (1 + np.exp((t - 100.0) / 60.0))
+                amp[w, k, :n] = 1e-17 / distance[w] * (1 + np.cos(inc[w]) ** 2) / (k + 1) * ramp
+                phase[w, k, :n] = (k + 1) * (2 * np.pi * (f0 * t + 2e-10 * t**2) + phi_ref[w])
+        return times, mask, amp, phase
+
+
+class MBHTDIonFlyBatchTest(unittest.TestCase):
+    def test_batch_equals_one_at_a_time(self):
+        from lisatools.detector import EqualArmlengthOrbits
+        from lisatools.response.tdiconfig import TDIConfig
+
+        Tobs, dt = 2 * 86400.0, 5.0
+        orbits = EqualArmlengthOrbits(force_backend="cpu")
+        orbits.configure(linear_interp_setup=True)
+        gen = MBHTDIonFly(
+            ChirpModes(), orbits, TDIConfig("2nd generation"), dt, Tobs, 0.0, force_backend="cpu"
+        )
+        # m1, m2, s1z, s2z, distance, phi_ref, inclination, ra, dec, psi, t_merge: the members
+        # differ in every angle, in mass (so in the number of nodes) and in merger time
+        members = np.array(
+            [
+                [2.0e6, 8.0e5, 0.3, 0.1, 3.0e4, 1.2, 0.7, 2.1, 0.4, 0.9, 0.8 * Tobs],
+                [1.2e6, 9.0e5, -0.2, 0.5, 2.0e4, 0.2, 2.0, 5.0, -0.8, 0.1, 0.7 * Tobs],
+                [3.0e6, 1.0e6, 0.0, 0.0, 4.0e4, 3.0, 1.2, 0.4, 1.0, 2.5, 0.6 * Tobs],
+            ]
+        )
+        t_arr = np.arange(0.0, Tobs, dt)
+        for combine in (True, False):
+            together = gen.call_batch(*members.T, upsample_t_arr=t_arr, combine=combine)
+            self.assertEqual(together.shape, (3,) + (() if combine else (2,)) + (3, len(t_arr)))
+            for row, got in zip(members, together):
+                want = np.asarray(gen(*row, upsample_t_arr=t_arr, combine=combine))
+                self.assertGreater(np.abs(want).max(), 0.0)
+                # The splines of a batch are longer than those of a single binary, which shows
+                # in the last few points only, at a few 1e-9 of the signal.
+                np.testing.assert_allclose(
+                    got, want.reshape(got.shape), rtol=0, atol=2e-8 * np.abs(want).max()
+                )
+
+
 if __name__ == "__main__":
     unittest.main()
