@@ -44,11 +44,14 @@ Code
 ----
 
 **Can** ``bbhx.mbhphentax`` **go?**
-lisatools has newer copies of these adapters in ``globalfit/stock/erebor/wrappers.py``. One old settings
-file of lisatools still imports this module: ``global_fit_input/mbh_phentax_only_global_fit_settings.py``.
+Not yet. lisatools has newer copies of these adapters in ``globalfit/stock/erebor/wrappers.py``, and the
+maintainer agrees to remove the module. But ``global_fit_input/mbh_phentax_only_global_fit_settings.py`` of
+lisatools imports it, and still loads. On the branch ``l2d-dev``, the settings file
+``full_year_combined_global_fit_settings.py`` takes its example binary from there.
 The order of the parameters in ``make_mbh_tdionfly_transform_container`` is not the one that
 ``MBHTDIonFlyWaveWrap`` expects.
-*To settle it:* the maintainer decides. *Open since July 2026.*
+*To settle it:* take the import out of these files, on both branches of lisatools. Then remove the module.
+*Open since July 2026.*
 
 **The signal heterodyne for stellar-mass binaries on a GPU.**
 The kernels ``sobbh_signal_het_*`` have a GPU version that was never run, and no class of the package
