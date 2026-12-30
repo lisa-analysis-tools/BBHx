@@ -6,6 +6,12 @@ get_target_property(_BBHX_WITH_CPU bbhx WITH_CPU)
 get_target_property(_BBHX_WITH_GPU bbhx WITH_GPU)
 
 message(CHECK_START "Building bbhx.git_version metadata")
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/git_version.py.in")
+  # The source distribution leaves the template out: if it is unpacked inside a
+  # git checkout, the commit found there is that of another project.
+  message(CHECK_FAIL "skipped, this is not a checkout")
+  return()
+endif()
 message(CHECK_START "Find Git executable")
 find_package(Git)
 if(Git_FOUND)

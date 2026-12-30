@@ -69,9 +69,10 @@ dependencies = [
   "gpubackendtools>=0.2.0b1",
   "lisaanalysistools>=2.0.0b1,<2.1",
   # NOTE (2026-06-10): the CUDA backends now import gbt_backend_<flavor>.interp
-  # at load time (GBT is the single registrant for CubicSplineWrap). Once
-  # GPUBackendTools publishes cuda plugin wheels, add a #@DEPS_GBTCUDA@
-  # placeholder here + a sed step in publish.yml mirroring #@DEPS_CUPYCUDA@.
+  # at load time (GBT is the single registrant for CubicSplineWrap).
+  # In a plug-in, publish.yml replaces the next four lines with its requirements.
+  #@DEPS_GBTCUDA@,
+  #@DEPS_LISATOOLSCUDA@,
   #@DEPS_CUPYCUDA@,
   #@DEPS_BBHXCORE@,
 ]
@@ -138,6 +139,10 @@ sdist.exclude = [
   "src/bbhx/_editable.py",
   "src/bbhx/tests/base.py",
   "src/bbhx/git_version.py.in",
+  # Kept in the repository only; tools/check_wheels.py stops a release that holds more
+  "/MANIFEST.in",
+  "/requirements.txt",
+  "/setup.py",
 ]
 
 wheel.exclude = [
@@ -148,10 +153,10 @@ wheel.exclude = [
   "**.h",
   "**.hpp",
   "**/CMakeLists.txt",
-  "lib/pkgconfig",
-  "lib/cmake",
-  "lib/*.so",
-  "lib/*.a",
+  # Installed by the LAPACK sources, if the build fetched them (GBT_LAPACKE_FETCH)
+  "/include/",
+  "/lib/",
+  "/lib64/",
 ]
 
 [tool.scikit-build.wheel.packages]
