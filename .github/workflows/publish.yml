@@ -231,6 +231,7 @@ jobs:
           CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
           CIBW_CONFIG_SETTINGS: >
             cmake.define.BBHX_WITH_GPU=ONLY
+            cmake.define.BBHX_MARCH=x86-64-v3
             cmake.define.BBHX_CUDA_ARCH="60;70;75;80;86;90"
           CIBW_BEFORE_ALL: >
             dnf install -y scl-utils gcc-toolset-${{ matrix.gcc_version }} epel-release &&
@@ -244,9 +245,9 @@ jobs:
             CUDA_ROOT=/usr/local/cuda
             CUDA_PATH=/usr/local/cuda
             CUDADIR=/usr/local/cuda
-            CC=gcc
-            CXX=g++
-            CUDACXX="nvcc -ccbin /opt/rh/gcc-toolset-${{ matrix.gcc_version }}/root/usr/bin/gcc"
+            CC=/opt/rh/gcc-toolset-${{ matrix.gcc_version }}/root/usr/bin/gcc
+            CXX=/opt/rh/gcc-toolset-${{ matrix.gcc_version }}/root/usr/bin/g++
+            CUDAHOSTCXX=/opt/rh/gcc-toolset-${{ matrix.gcc_version }}/root/usr/bin/g++
             SETUPTOOLS_SCM_PRETEND_VERSION="${{ needs.version.outputs.version }}"
           CIBW_REPAIR_WHEEL_COMMAND: auditwheel repair -w {dest_dir} {wheel} --exclude "libcudart.so.${{ matrix.cuda_major }}" --exclude "libcusparse.so.${{ matrix.cuda_major }}" --exclude "libcublas.so.${{ matrix.cuda_major }}" --exclude "libnvJitLink.so.${{ matrix.cuda_major }}" --exclude "libcublasLt.so.${{ matrix.cuda_major }}"
       # =====================
