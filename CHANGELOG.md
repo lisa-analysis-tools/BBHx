@@ -1,0 +1,73 @@
+# Changelog
+
+What changed for users of `bbhx`, newest first. Add a line under "Unreleased" in the pull request
+that makes the change. Write what a user will notice, not how it was done. The number in brackets is
+the pull request or issue. The names are those of the people outside the core team whose change it
+is, as on GitHub.
+
+## Unreleased: 2.0.0
+
+### Before you upgrade
+
+- **Did you use `TDItag="XYZ"` with `tdi2=True`?** The result was TDI 1, without a message. It is TDI 2
+  now. Check earlier results. This correction is in 1.2.6 as well. (#24, proposed by `nnrui`)
+- **`phase_marginalize` is now `phase_maximize`,** in the likelihoods. That is what it does: it takes
+  the best phase.
+- **The cubic splines have moved:** `gpubackendtools.interpolate.CubicSplineInterpolant` replaces
+  `bbhx.utils.interpolate`.
+- **The constants come from `lisaconstants` 2.0.2.** Waveforms change in the last digits: the
+  product of G and the mass of the Sun differs by 2 parts in a hundred million.
+- **Upgrade the whole family together.** The compiled modules moved from Cython to nanobind.
+  gpubackendtools, lisaanalysistools and GBGPU have to come from the same generation of releases.
+
+### Added
+
+- `bbhx.mbhtdionfly.MBHTDIonFly`: the TDI channels of a massive black hole binary in the time domain,
+  from the modes of phentax. `call_batch` evaluates several binaries in one launch. (#30, `Majoburo`)
+- `bbhx.sobbhtdionfly.SOBBHTDIonFly`: the same for stellar-mass black hole binaries, and
+  `bbhx.sobbhcomps.SOBBHWDMComputations` for their likelihood in the wavelet domain. The notebooks
+  `examples/sobbh_tutorial.ipynb` and `examples/mbh_tdionfly_tutorial.ipynb` show how.
+- `HeterodynedLikelihood`: a buffer around the band of the reference (`outer_buffer`) for templates
+  that reach a little further.
+- Backends for CUDA 13.
+- `bbhx.get_first_backend(["cuda12x", "cpu"])` takes a list, and `bbhx.has_backend` answers for
+  `"cuda"` and `"gpu"`.
+
+### Changed
+
+- The arrays that you pass stay as they are. If `m1 < m2`, the masses and spins used to be swapped in
+  your own arrays.
+- `import bbhx` prints nothing when CuPy is missing. Messages go to the loggers under `bbhx`.
+
+### Removed
+
+- `bbhx.mbhphentax`, two ways from the phentax waveforms to the TDI channels. Use
+  `lisatools.sources.bbh.PhenomTHMTDIWaveform`, or `bbhx.mbhtdionfly.MBHTDIonFly`, which stays.
+- `bbhx.utils.utility` and the exception classes for files and configurations in
+  `bbhx.utils.exceptions`. Nothing used them.
+
+### Fixed
+
+- `mbh_sky_mode_transform` gives the modes of each binary in the right rows when it gets several
+  binaries at once.
+- The `citation` of each class works again. It raised a `NameError`.
+- Heterodyned likelihoods no longer share their default keyword arguments. A change to
+  `template_gen_kwargs` of one object changed the others. This correction is in 1.2.6 as well.
+  (#18, reported by `mj-will`)
+- `BBHWaveformFD` says clearly that `t_obs_start` and `t_obs_end` cannot be CuPy arrays. Also in
+  1.2.6. (#26, reported by `NataliaKor`)
+- `HeterodynedLikelihood` works with its default reference, and with `phase_maximize=True` a template
+  outside the buffer is rejected.
+- Errors of cuBLAS on a GPU raise in Python. They ended the program with the exit code of a success.
+- 64-bit Windows: the CPU code compiles, and pointers have the right size. (#32, #33, `pandoranp`)
+- The licence in the package information is GPLv3 or later, as in the `LICENSE` file. It said MIT.
+  (#31, reported by `GarethCabournDavies`)
+
+### Known issues
+
+The page "Open TODOs" of the documentation has what is not settled, among it how the arrival of the
+merger depends on the sky position in the frequency-domain response. (#27)
+
+## 1.2.3 and earlier
+
+See the [tags](https://github.com/lisa-analysis-tools/BBHx/tags).

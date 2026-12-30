@@ -634,9 +634,7 @@ void direct_like(cmplx* d_h, cmplx* h_h, cmplx* dataChannels, double* noise_weig
     cublasStatus_t stat = cublasCreate(&handle);
     check_cublas(stat, "cublasCreate");
 
-    // omp over streams
-    // TODO: can cause errors
-    //#pragma omp parallel for
+    // One stream after the other: OpenMP over the streams caused errors.
     for (int bin_i = 0; bin_i < numBinAll; bin_i += 1)
     {
         // get information for this template

@@ -685,13 +685,12 @@ void SOBBHComputationGroup::sobbh_wdm_het_get_fstat_ll_wrap(
 // between CPU and GPU; CUDA_KERNEL launchers are guarded by __CUDACC__ and the
 // CPU branch of each wrap drives the same workers serially.
 //
-// NOTE: GB's gb_signal_het_* GPU branch is still a TODO/throw; the SOBBH port
-// goes one step further and provides an actual (untested-on-this-host) GPU
-// path -- block-per-binary, the per-binary math on THREAD_ZERO with working
+// NOTE: the GPU path of this port has never been run. It is
+// block-per-binary, the per-binary math on THREAD_ZERO with working
 // buffers in a launcher-allocated GLOBAL scratch arena (the per-binary
 // polyphase/bin-fold buffers exceed the shared-memory ceiling at realistic
-// grids, which is exactly why the GB version punted). The CPU path is the
-// validated reference; the GPU path mirrors it line-for-line via the macros.
+// grids). The CPU path is the validated reference; the GPU path mirrors it
+// line-for-line via the macros.
 // ============================================================================
 
 #ifndef N_PARAMS_MAX
@@ -1908,83 +1907,3 @@ void SOBBHComputationGroup::sobbh_signal_het_fill_global_in_kernel_wrap(
         N_sparse_fd, max_r);
 #endif
 }
-
-void SOBBHComputationGroup::sobbh_signal_het_get_ll_grad_in_kernel_wrap(
-    SOBBHTDIonTheFly *tdi_on_fly,
-    double *grad_out,
-    double *d_h_central, double *h_h_central,
-    cmplx  *c0_sparse_all,
-    cmplx  *A0_all, cmplx *A1_all, cmplx *B0_all, cmplx *B1_all,
-    double *wdm_window, int *n_sparse_local_arr,
-    double *params_cand_all, double *params_ref_all,
-    int    *data_index_all,
-    double *param_eps,
-    int     num_bin, int num_data,
-    int     nparams, int f0_idx, int fdot_idx,
-    int     Nf, int Nt, int Nf_active, int Nt_active,
-    int     Nt_layer, int N_sparse_t, int stride,
-    int     ind_min_t, int ind_min_f,
-    int     m_active_half_width,
-    double  layer_df, double dt,
-    double  T_obs, double t_start,
-    int     nchannels, int tdi_type,
-    int     N_sparse_fd, double tukey_alpha, double max_r)
-{
-    // Per-binary central differences. Each evaluation re-uses the single-binary
-    // get_ll_in_kernel path (which regenerates the FD for the perturbed params).
-    // B0nc/B1nc are left null here -> the gradient uses the complex bin-fold
-    // (matches the GB convention; project_real=0).
-    std::vector<double> params_priv((size_t) nparams);
-    for (int bin = 0; bin < num_bin; ++bin) {
-        int data_idx_local = data_index_all[bin];
-
-        for (int i = 0; i < nparams; ++i)
-            params_priv[i] = params_cand_all[(size_t) bin * nparams + i];
-
-        double d_h_C = 0.0, h_h_C = 0.0;
-        this->sobbh_signal_het_get_ll_in_kernel_wrap(
-            tdi_on_fly, &d_h_C, &h_h_C, c0_sparse_all,
-            A0_all, A1_all, B0_all, B1_all, nullptr, nullptr,
-            wdm_window, n_sparse_local_arr, params_priv.data(), params_ref_all,
-            &data_idx_local, 1, num_data, nparams, f0_idx, fdot_idx,
-            Nf, Nt, Nf_active, Nt_active, Nt_layer, N_sparse_t, stride,
-            ind_min_t, ind_min_f, m_active_half_width, layer_df, dt,
-            T_obs, t_start, nchannels, tdi_type, N_sparse_fd, tukey_alpha, max_r, 0);
-        d_h_central[bin] = d_h_C;
-        h_h_central[bin] = h_h_C;
-
-        for (int k = 0; k < nparams; ++k) {
-            const double eps = param_eps[k];
-            if (eps <= 0.0) { grad_out[(size_t) bin * nparams + k] = 0.0; continue; }
-            const double saved = params_priv[k];
-
-            double d_h_P = 0.0, h_h_P = 0.0, d_h_M = 0.0, h_h_M = 0.0;
-            params_priv[k] = saved + eps;
-            this->sobbh_signal_het_get_ll_in_kernel_wrap(
-                tdi_on_fly, &d_h_P, &h_h_P, c0_sparse_all,
-                A0_all, A1_all, B0_all, B1_all, nullptr, nullptr,
-                wdm_window, n_sparse_local_arr, params_priv.data(), params_ref_all,
-                &data_idx_local, 1, num_data, nparams, f0_idx, fdot_idx,
-                Nf, Nt, Nf_active, Nt_active, Nt_layer, N_sparse_t, stride,
-                ind_min_t, ind_min_f, m_active_half_width, layer_df, dt,
-                T_obs, t_start, nchannels, tdi_type, N_sparse_fd, tukey_alpha, max_r, 0);
-
-            params_priv[k] = saved - eps;
-            this->sobbh_signal_het_get_ll_in_kernel_wrap(
-                tdi_on_fly, &d_h_M, &h_h_M, c0_sparse_all,
-                A0_all, A1_all, B0_all, B1_all, nullptr, nullptr,
-                wdm_window, n_sparse_local_arr, params_priv.data(), params_ref_all,
-                &data_idx_local, 1, num_data, nparams, f0_idx, fdot_idx,
-                Nf, Nt, Nf_active, Nt_active, Nt_layer, N_sparse_t, stride,
-                ind_min_t, ind_min_f, m_active_half_width, layer_df, dt,
-                T_obs, t_start, nchannels, tdi_type, N_sparse_fd, tukey_alpha, max_r, 0);
-
-            params_priv[k] = saved;
-            const double ll_P = d_h_P - 0.5 * h_h_P;
-            const double ll_M = d_h_M - 0.5 * h_h_M;
-            grad_out[(size_t) bin * nparams + k] = (ll_P - ll_M) / (2.0 * eps);
-        }
-    }
-}
-
-

@@ -59,16 +59,3 @@ of the mode generator (Mpc for ``IMRPhenomTHM``). The stellar-origin counterpart
     :members:
     :show-inheritance:
     :inherited-members:
-
-phentax adapters (legacy)
-**************************
-
-:mod:`bbhx.mbhphentax` holds phentax response builders, domain adapters and
-sampling-to-waveform transform containers. They were moved here from older LISA Analysis
-Tools global-fit settings files. The production global-fit runs do not use them. LISA
-Analysis Tools keeps its own copies of the TDI-on-the-fly builder and adapter in
-``lisatools.globalfit.stock.erebor.wrappers``. Importing the module needs ``eryn`` (the
-``sampling`` extra). ``phentax`` is imported only when a waveform is built.
-
-.. automodule:: bbhx.mbhphentax
-    :members:

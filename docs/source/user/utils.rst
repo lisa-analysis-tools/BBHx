@@ -34,13 +34,3 @@ be rotated to the ecliptic first (see :doc:`conventions`).
     :inherited-members:
 
 Constants are documented in :doc:`constants`.
-
-Legacy pointer helpers
-***********************
-
-These helpers come from the old Cython build. BBHx no longer uses them: its native code is
-bound with nanobind and takes arrays directly. The maintained copies are in
-``gpubackendtools.pointeradjust``.
-
-.. automodule:: bbhx.utils.utility
-    :members:

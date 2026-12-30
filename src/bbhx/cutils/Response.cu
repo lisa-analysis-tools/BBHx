@@ -102,7 +102,7 @@ d_Gslr_holder d_EvaluateGslr(double t, double f, cmplx *H, double *k, int respon
     p3L[2] = tmp.z;
 
     // n1
-    // TODO: need to check this
+    // the choice of link 12 was never checked: see docs/source/general/todos.rst
     tmp = orbits->get_normal_unit_vec(t, 12);
     n[0] = tmp.x;
     n[1] = tmp.y;
@@ -286,7 +286,7 @@ d_transferL_holder d_JustLISAFDresponseTDI(cmplx *H, double f, double t, double 
     kvec[2] = -sin(beta);
 
     // funcp0
-    // TODO: fix
+    // an analytic circle, not the orbits in use: see docs/source/general/todos.rst
     double alpha = Omega0 * t;
     double c = cos(alpha);
     double s = sin(alpha);
@@ -378,11 +378,9 @@ void response_modes(double *phases, double *response_out, int binNum, int mode_i
         double phase_change = transferL.phaseRdelay;
 
         // adjust phase
-        // TODO(2026-10-12): phaseRdelay is already applied to Tslr above as
-        // exp(-i phaseRdelay); adding it to the phase here too makes the
-        // merger arrival time NOT track the sky at fixed t_ref (see the TODO
-        // in BBHWaveformFD.__call__, waveformbuild.py). Resolve the intended
-        // orbital-delay convention.
+        // phaseRdelay is already applied to Tslr above as exp(-i phaseRdelay).
+        // Adding it to the phase here too makes the merger arrival time NOT
+        // track the sky at fixed t_ref: see docs/source/general/todos.rst
         phases[mode_index] += phase_change;
     }
 }

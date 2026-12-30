@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from ..utils.citations import katz_citations, marsat_1, marsat_2
 from ..utils.constants import *
 
 from lisatools.detector import EqualArmlengthOrbits, Orbits
@@ -50,8 +51,7 @@ class LISATDIResponse(BBHxParallelModule):
     must therefore be expressed in the frame of the orbit data, and that frame must be
     the ecliptic for the analytic delay to agree with it (true for the packaged LISA
     Analysis Tools orbit files, whose positions are SSB-ecliptic whatever their ``frame``
-    label). See the TODOs on the orbital-delay convention in ``Response.cu`` and
-    :meth:`bbhx.waveformbuild.BBHWaveformFD.__call__`.
+    label). The page :doc:`/general/todos` has the open questions on this convention.
 
     This class has GPU capability.
 
@@ -192,12 +192,7 @@ class LISATDIResponse(BBHxParallelModule):
 
     @property
     def citation(self):
-        """Citation strings for this class.
-
-        Warning:
-            Raises ``NameError``: the citation strings (``katz_citations``, ...) are no
-            longer defined in this module (``bbhx.utils.citations`` was removed).
-        """
+        """str: BibTeX entries of the papers behind this class."""
         return katz_citations + marsat_1 + marsat_2
 
     def _sanity_check_modes(self, ells, mms):

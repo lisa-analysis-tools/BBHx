@@ -77,6 +77,7 @@ from gpubackendtools import get_backend as _get_backend
 from gpubackendtools import has_backend as _has_backend
 from gpubackendtools import get_first_backend as _get_first_backend
 from gpubackendtools.gpubackendtools import Backend
+from collections.abc import Sequence
 
 
 def get_backend(backend: str) -> Backend:
@@ -120,50 +121,42 @@ def get_backend(backend: str) -> Backend:
         return _get_backend(backend)
 
 
-def has_backend(backend: str) -> Backend:
-    """Report whether a BBHx backend can be loaded, without raising.
+def has_backend(backend: str) -> bool:
+    """Report whether a backend of this package can be loaded (``False`` when unavailable).
 
-    The name is prefixed with ``"bbhx_"`` (unless it already contains it) and passed to
+    The name is prefixed with ``"bbhx_"`` (unless it already has it) and passed to
     :func:`gpubackendtools.has_backend`, which tries to load the backend once and caches the
     result.
 
-    Accepted names: ``"cpu"``, ``"cuda11x"``, ``"cuda12x"``, ``"cuda13x"``, or a full
-    ``"bbhx_<name>"`` registry name. The ``"cuda"`` and ``"gpu"`` aliases are honoured by
-    :func:`get_backend` but not here: the prefixed ``"bbhx_cuda"`` is not a registered name.
+    Accepts the names that :func:`get_backend` accepts. ``"cuda"`` and ``"gpu"`` ask whether
+    any of the CUDA backends can be loaded.
 
     Args:
         backend: Backend name, see above.
 
     Returns:
-        bool: ``True`` when the backend's native modules (and ``cupy`` for CUDA) load. The
-        ``-> Backend`` annotation in the signature is inaccurate.
+        bool: ``True`` when the backend's native modules (and ``cupy`` for CUDA) load.
 
     Raises:
-        ValueError: When the name is not a registered backend (including ``"cuda"`` and
-            ``"gpu"``, see above).
+        ValueError: When the name is not a registered backend.
 
     Example:
         >>> import bbhx
         >>> bbhx.has_backend("cpu")
         True
     """
-    # Assigns a local name only (it does not set the function's __doc__); the
-    # docstring above is what help() shows.
-    __doc__ = _has_backend.__doc__
-    if "bbhx_" not in backend:
-        return _has_backend("bbhx_" + backend)
-    else:
-        return _has_backend(backend)
+    name = backend.removeprefix("bbhx_")
+    if name in ("cuda", "gpu"):
+        return any(_has_backend(f"bbhx_{cuda}") for cuda in ("cuda13x", "cuda12x", "cuda11x"))
+    return _has_backend(f"bbhx_{name}")
 
-        
-def get_first_backend(backend: str) -> Backend:
-    """Return the first loadable backend of a preference list (thin wrapper, see Warning).
 
-    Prefixes ``"bbhx_"`` onto ``backend`` (unless it already contains it) and forwards to
-    :func:`gpubackendtools.get_first_backend`, which expects a SEQUENCE of names.
+def get_first_backend(backend: "str | Sequence[str]") -> Backend:
+    """Return the first loadable backend of a list of names.
 
     Args:
-        backend: Backend name(s), see Warning.
+        backend: Names in order of preference, e.g. ``["cuda12x", "cpu"]``, with or without
+            the prefix ``"bbhx_"``; or one name.
 
     Returns:
         Backend: The first loadable backend.
@@ -171,24 +164,16 @@ def get_first_backend(backend: str) -> Backend:
     Raises:
         gpubackendtools.gpubackendtools.BackendAccessException: When none of the names can be
             loaded.
-        ValueError: For a ``str`` argument, see Warning.
-        TypeError: For a ``list`` argument, see Warning.
+        ValueError: When a name is not a registered backend.
 
-    Warning:
-        As written this wrapper does not work: a ``str`` argument becomes one prefixed string
-        that ``gpubackendtools`` iterates character by character, so the first character
-        fails as an unknown backend name (``ValueError``); a ``list`` argument fails the
-        string concatenation (``TypeError``). BBHx classes resolve their default backend
-        through ``supported_backends()`` and :func:`gpubackendtools.get_first_backend`
-        instead. Use :func:`get_backend` with ``"cuda"`` for "first available CUDA backend".
+    Example:
+        >>> import bbhx
+        >>> bbhx.get_first_backend(["cpu"]).name
+        'bbhx_cpu'
     """
-    # Assigns a local name only (it does not set the function's __doc__); the
-    # docstring above is what help() shows.
-    __doc__ = _get_first_backend.__doc__
-    if "bbhx_" not in backend:
-        return _get_first_backend("bbhx_" + backend)
-    else:
-        return _get_first_backend(backend)
+    names = [backend] if isinstance(backend, str) else backend
+    return _get_first_backend([f"bbhx_{name.removeprefix('bbhx_')}" for name in names])
+
 
 from . import response, waveforms
 

@@ -273,7 +273,7 @@ pip install -e '.[doc,testing]'
 
 This will install the packages needed to build the documentation (`sphinx`, `sphinx-rtd-theme`, `sphinx-tippy`, `myst-parser`, `nbsphinx`, `pypandoc`, `ipython`, `ipykernel`, `ipywidgets`) and to run the tests.
 
-The documentation source files are in `docs/source`. To compile the documentation locally, change to the `docs` directory and run `make html`. The tutorial notebooks are copied from `examples/` at build time. Some API pages import optional packages: `jax` for the JAX SOBBH source, and `eryn` (the `[sampling]` extra) for `bbhx.mbhphentax`.
+The documentation source files are in `docs/source`. To compile the documentation locally, change to the `docs` directory and run `make html`. The tutorial notebooks are copied from `examples/` at build time. The page of the JAX SOBBH source imports `jax`.
 
 ## Versioning
 

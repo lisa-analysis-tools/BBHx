@@ -33,10 +33,12 @@ import typing
 
 from gpubackendtools.exceptions import *
 from gpubackendtools.gpubackendtools import (
+    BackendUnavailableException,  # the class that the registry catches
     CpuBackend,
     Cuda11xBackend,
     Cuda12xBackend,
     Cuda13xBackend,
+    MissingDependencies,
 )
 from lisatools.cutils import (
     LISAToolsBackend,
@@ -343,8 +345,8 @@ def _make_cuda_loader(flavor):
         callable: Zero-argument loader that imports ``bbhx_backend_<flavor>.cbbhx``,
         ``gbt_backend_<flavor>.interp`` and ``lisatools_backend_<flavor>.pycppdetector`` and
         returns a :class:`BBHxBackendMethods` with ``xp=cupy``. It raises
-        ``BackendUnavailableException`` when a native module is missing; the missing-``cupy``
-        branch names ``MissingDependencies``, which this module does not import.
+        ``BackendUnavailableException`` when a native module is missing, and
+        ``MissingDependencies`` when ``cupy`` is.
     """
 
     def _loader() -> BBHxBackendMethods:

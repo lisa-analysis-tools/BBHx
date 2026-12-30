@@ -28,12 +28,17 @@ stage of :class:`bbhx.waveformbuild.BBHWaveformFD`. The PhenomD ringdown / dampi
 frequencies come from the QNM tables of :mod:`bbhx.waveforms.ringdownphenomd`.
 """
 
+import logging
+
 import numpy as np
 from scipy.interpolate import CubicSpline
 
+from ..utils.citations import katz_citations, phenomd_citations, phenomhm_citation
 from ..utils.constants import *
 from ..waveforms.ringdownphenomd import *
 from ..utils.parallelbase import BBHxParallelModule
+
+logger = logging.getLogger(__name__)
 
 
 class PhenomHMAmpPhase(BBHxParallelModule):
@@ -174,12 +179,7 @@ class PhenomHMAmpPhase(BBHxParallelModule):
 
     @property
     def citation(self):
-        """Citation strings for this class.
-
-        Warning:
-            Raises ``NameError``: the citation strings (``katz_citations``, ...) are no
-            longer defined in this module (``bbhx.utils.citations`` was removed).
-        """
+        """str: BibTeX entries of the papers behind this class."""
         return katz_citations + phenomhm_citation + phenomd_citations
 
     def _init_phenomd_fring_spline(self):
@@ -219,10 +219,10 @@ class PhenomHMAmpPhase(BBHxParallelModule):
         """Check the spins and order the bodies so that ``m1 >= m2``.
 
         Raises ``ValueError`` if any ``|chi1z|`` or ``|chi2z|`` exceeds 1. Where
-        ``m1 < m2`` the masses and spins are swapped IN PLACE on the given arrays.
+        ``m1 < m2`` the masses and spins are swapped, in copies of the given arrays.
 
         Returns:
-            tuple: ``(m1, m2, chi1z, chi2z)`` (the same array objects).
+            tuple: ``(m1, m2, chi1z, chi2z)`` (new arrays).
         """
         if np.any(np.abs(chi1z) > 1.0):
             raise ValueError(
@@ -234,7 +234,8 @@ class PhenomHMAmpPhase(BBHxParallelModule):
                 "chi2z array contains values with abs(chi2z) > 1.0 which is not allowed."
             )
 
-        # ensure m1 > m2
+        # ensure m1 > m2; leave the arrays of the caller alone
+        m1, m2, chi1z, chi2z = (x.copy() for x in (m1, m2, chi1z, chi2z))
         switch = m1 < m2
 
         m1_temp = m2[switch]
@@ -355,7 +356,7 @@ class PhenomHMAmpPhase(BBHxParallelModule):
 
         Args:
             m1 (float or np.ndarray): Mass of body 1 in solar masses. Bodies (and spins) are
-                swapped in place where ``m1 < m2`` (see :meth:`_sanity_check_params`).
+                swapped where ``m1 < m2`` (see :meth:`_sanity_check_params`).
             m2 (float or np.ndarray): Mass of body 2 in solar masses.
             chi1z (float or np.ndarray): Dimensionless aligned spin of body 1,
                 ``|chi1z| <= 1``.
@@ -447,7 +448,7 @@ class PhenomHMAmpPhase(BBHxParallelModule):
             self._initialize_waveform_container()
 
         else:
-            # TODO: add sanity checks for buffer size like response
+            # the size is not checked: see docs/source/general/todos.rst
             self.waveform_carrier = out_buffer
 
         # initialize frequencies if not given
@@ -502,12 +503,13 @@ class PhenomHMAmpPhase(BBHxParallelModule):
             self.fdamp[fix_ring_f] = 1e-2
             distance[fix_ring_f] *= 1e20
 
-            print(
-                "FIX FIX FIX FREQ:", 
+            logger.warning(
+                "No ringdown frequency for these binaries, so their waveform is set to "
+                "almost zero (distance x 1e20): m1=%s m2=%s chi1z=%s chi2z=%s",
                 m1[fix_ring_f],
                 m2[fix_ring_f],
                 chi1z[fix_ring_f],
-                chi2z[fix_ring_f]
+                chi2z[fix_ring_f],
             )
 
         if not self.run_phenomd:
@@ -635,7 +637,7 @@ class PhenomHMAmpPhase(BBHxParallelModule):
 
         # interpolating. Need to adjust frequency bounds
         if not direct:
-            # TODO: must check if this is accurate enough!!!!!!!
+            # The error of the 500 s was never measured: see docs/source/general/todos.rst
 
             # PURPOSE: NEED TO REMOVE FREQUENCIES WHERE ORBIT INFO DOES NOT EXIST
             # get start of available information
