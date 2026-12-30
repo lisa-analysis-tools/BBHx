@@ -717,32 +717,6 @@ class SOBBHComputationGroupWrap: public SOBBHComputationGroup, public ReturnPoin
         double T_obs, double t_start,
         int nchannels,
         int N_sparse_fd, double tukey_alpha, double max_r);
-
-    void sobbh_signal_het_get_ll_grad_in_kernel(
-        SOBBHTDIonTheFlyWrap *tdi_wrap,
-        array_type<double> grad_out,
-        array_type<double> d_h_central, array_type<double> h_h_central,
-        array_type<std::complex<double>> c0_sparse_all,
-        array_type<std::complex<double>> A0_all,
-        array_type<std::complex<double>> A1_all,
-        array_type<std::complex<double>> B0_all,
-        array_type<std::complex<double>> B1_all,
-        array_type<double> wdm_window,
-        array_type<int> n_sparse_local_arr,
-        array_type<double> params_cand_all,
-        array_type<double> params_ref_all,
-        array_type<int> data_index_all,
-        array_type<double> param_eps,
-        int num_bin, int num_data,
-        int nparams, int f0_idx, int fdot_idx,
-        int Nf, int Nt, int Nf_active, int Nt_active,
-        int Nt_layer, int N_sparse_t, int stride,
-        int ind_min_t, int ind_min_f,
-        int m_active_half_width,
-        double layer_df, double dt,
-        double T_obs, double t_start,
-        int nchannels, int tdi_type,
-        int N_sparse_fd, double tukey_alpha, double max_r);
 };
 
 

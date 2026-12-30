@@ -552,63 +552,6 @@ void SOBBHComputationGroupWrap::sobbh_signal_het_fill_global_in_kernel(
         nchannels, N_sparse_fd, tukey_alpha, max_r);
 }
 
-void SOBBHComputationGroupWrap::sobbh_signal_het_get_ll_grad_in_kernel(
-    SOBBHTDIonTheFlyWrap *tdi_wrap,
-    array_type<double> grad_out,
-    array_type<double> d_h_central, array_type<double> h_h_central,
-    array_type<std::complex<double>> c0_sparse_all,
-    array_type<std::complex<double>> A0_all,
-    array_type<std::complex<double>> A1_all,
-    array_type<std::complex<double>> B0_all,
-    array_type<std::complex<double>> B1_all,
-    array_type<double> wdm_window,
-    array_type<int> n_sparse_local_arr,
-    array_type<double> params_cand_all,
-    array_type<double> params_ref_all,
-    array_type<int> data_index_all,
-    array_type<double> param_eps,
-    int num_bin, int num_data,
-    int nparams, int f0_idx, int fdot_idx,
-    int Nf, int Nt, int Nf_active, int Nt_active,
-    int Nt_layer, int N_sparse_t, int stride,
-    int ind_min_t, int ind_min_f,
-    int m_active_half_width,
-    double layer_df, double dt,
-    double T_obs, double t_start,
-    int nchannels, int tdi_type,
-    int N_sparse_fd, double tukey_alpha, double max_r)
-{
-    (void) Nt_layer;
-    const size_t b_xyz  = (size_t) num_data * nchannels * nchannels * Nf_active * N_sparse_t;
-    const size_t b_diag = (size_t) num_data * nchannels * Nf_active * N_sparse_t;
-    sobbh_signal_het_get_ll_grad_in_kernel_wrap(
-        tdi_wrap->waveform,
-        return_pointer_and_check_length(grad_out, "grad_out", nparams, num_bin),
-        return_pointer_and_check_length(d_h_central, "d_h_central", num_bin, 1),
-        return_pointer_and_check_length(h_h_central, "h_h_central", num_bin, 1),
-        reinterpret_cast<cmplx*>(return_pointer_and_check_length(
-            c0_sparse_all, "c0_sparse_all", (size_t) num_data * nchannels * Nf_active * N_sparse_t, 1)),
-        reinterpret_cast<cmplx*>(return_pointer_and_check_length(
-            A0_all, "A0_all", (size_t) num_data * nchannels * Nf_active * N_sparse_t, 1)),
-        reinterpret_cast<cmplx*>(return_pointer_and_check_length(
-            A1_all, "A1_all", (size_t) num_data * nchannels * Nf_active * N_sparse_t, 1)),
-        reinterpret_cast<cmplx*>(return_pointer_and_check_length(
-            B0_all, "B0_all", (tdi_type == 0) ? b_xyz : b_diag, 1)),
-        reinterpret_cast<cmplx*>(return_pointer_and_check_length(
-            B1_all, "B1_all", (tdi_type == 0) ? b_xyz : b_diag, 1)),
-        return_pointer_and_check_length(wdm_window, "wdm_window", Nt, 1),
-        return_pointer_and_check_length(n_sparse_local_arr, "n_sparse_local", N_sparse_t, 1),
-        return_pointer_and_check_length(params_cand_all, "params_cand_all", nparams, num_bin),
-        return_pointer_and_check_length(params_ref_all, "params_ref_all", nparams, num_data),
-        return_pointer_and_check_length(data_index_all, "data_index_all", num_bin, 1),
-        return_pointer_and_check_length(param_eps, "param_eps", nparams, 1),
-        num_bin, num_data, nparams, f0_idx, fdot_idx,
-        Nf, Nt, Nf_active, Nt_active, Nt_layer, N_sparse_t, stride,
-        ind_min_t, ind_min_f, m_active_half_width,
-        layer_df, dt, T_obs, t_start,
-        nchannels, tdi_type, N_sparse_fd, tukey_alpha, max_r);
-}
-
 
 void bbhx_part(nb::module_ &m) {
 #if defined(__CUDA_COMPILATION__) || defined(__CUDACC__)
@@ -736,11 +679,6 @@ void bbhx_part(nb::module_ &m) {
          "interp(r_sparse) re-rotation * c0_dense_complex, takes Re, and "
          "scatters factor * Re(c1_dense) into template_fill. SOBBH mirror of "
          "gb_signal_het_fill_global_in_kernel.")
-    .def("sobbh_signal_het_get_ll_grad_in_kernel",
-         &SOBBHComputationGroupWrap::sobbh_signal_het_get_ll_grad_in_kernel,
-         "Signal-het central-difference gradient of logL = d_h - 0.5*h_h. "
-         "param_eps[k] <= 0 freezes dimension k. SOBBH mirror of "
-         "gb_signal_het_get_ll_grad_in_kernel.")
     ;
 }
 
