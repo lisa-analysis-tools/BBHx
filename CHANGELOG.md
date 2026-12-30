@@ -58,8 +58,11 @@ is, as on GitHub.
 
 ### Known issues
 
-The page "Open TODOs" of the documentation has what is not settled, among it how the arrival of the
-merger depends on the sky position in the frequency-domain response. (#27)
+- **The frequency-domain response (`BBHWaveformFD`, `LISATDIResponse`) has two errors since 1.1.0.**
+  The arms of LISA are exchanged, and the light travel time between the Sun and LISA is counted twice,
+  so that the merger arrives up to 500 s too early or too late. Do not analyse data from another code
+  with it. (#27)
+- The page "Open TODOs" of the documentation has the numbers, and what else is not settled.
 
 ## 1.2.3 and earlier
 

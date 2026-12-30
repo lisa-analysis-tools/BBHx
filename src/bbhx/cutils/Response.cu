@@ -102,7 +102,8 @@ d_Gslr_holder d_EvaluateGslr(double t, double f, cmplx *H, double *k, int respon
     p3L[2] = tmp.z;
 
     // n1
-    // the choice of link 12 was never checked: see docs/source/general/todos.rst
+    // Links 12, 23 and 31 are the wrong ones: n1 goes from 2 to 3, n2 from 3 to 1, n3 from 1 to 2.
+    // See docs/source/general/todos.rst
     tmp = orbits->get_normal_unit_vec(t, 12);
     n[0] = tmp.x;
     n[1] = tmp.y;
@@ -286,7 +287,8 @@ d_transferL_holder d_JustLISAFDresponseTDI(cmplx *H, double f, double t, double 
     kvec[2] = -sin(beta);
 
     // funcp0
-    // an analytic circle, not the orbits in use: see docs/source/general/todos.rst
+    // an analytic circle, not the orbits in use. The positions in d_EvaluateGslr have to be relative
+    // to this point, and are not: see docs/source/general/todos.rst
     double alpha = Omega0 * t;
     double c = cos(alpha);
     double s = sin(alpha);
@@ -378,9 +380,8 @@ void response_modes(double *phases, double *response_out, int binNum, int mode_i
         double phase_change = transferL.phaseRdelay;
 
         // adjust phase
-        // phaseRdelay is already applied to Tslr above as exp(-i phaseRdelay).
-        // Adding it to the phase here too makes the merger arrival time NOT
-        // track the sky at fixed t_ref: see docs/source/general/todos.rst
+        // The transfer functions have this delay already, from the absolute positions of the
+        // spacecraft, so it is applied twice: see docs/source/general/todos.rst
         phases[mode_index] += phase_change;
     }
 }

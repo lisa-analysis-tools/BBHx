@@ -10,38 +10,24 @@ remove both. Last reviewed: 30 December 2026.
 Physics and accuracy
 --------------------
 
-**When does the merger arrive, at a fixed** ``t_ref`` **and another sky position?**
-In the frequency-domain response the arrival does not follow the sky position as in the time-domain
-response of lisatools (``BBHWaveformFD.__call__`` in ``waveformbuild.py``, ``response_modes`` in
-``cutils/Response.cu``). Measured with the (2, 2) mode and equal arms: between two sky positions the
-arrival moves by about minus two times the true difference of the light travel time to the Sun, where
-plus one is expected. ``t_ref`` behaves more like a time at LISA. The suspected cause is that the orbital
-delay ``phaseRdelay`` is applied twice, once in the transfer functions and once in the phase. The
-transforms between the two frames are correct (``tests/test_frame_transform.py``). See also issue 27.
-*To settle it:* decide what ``t_ref`` means, correct the delay, and add a test with two sky positions.
-*Open since October 2026.*
+**The frequency-domain response exchanges the arms and counts the orbital delay twice.**
+``BBHWaveformFD`` and ``LISATDIResponse`` do not give the channels of the time-domain response of lisatools.
+There are two errors in ``cutils/Response.cu``, both since version 1.1.0, when the orbits came in:
 
-**The orbital delay uses a circle, not the orbits in use.**
-``Response.cu`` takes the position of LISA for the delay from an analytic circle in the ecliptic, and the
-arms from the orbits that were given. The two agree only for orbits in ecliptic coordinates.
-*To settle it:* take both from the orbits, together with the entry above. *Open since 2024.*
+- ``d_EvaluateGslr`` needs ``n1`` from spacecraft 2 to 3, ``n2`` from 3 to 1 and ``n3`` from 1 to 2. These are the links
+  32, 13 and 21. It reads 12, 23 and 31. At low frequencies this only renumbers the spacecraft: X is what Z should be,
+  Y is X, and Z is Y.
+- The positions of the spacecraft have to be relative to the point ``p0`` whose delay goes into the phase. They are
+  measured from the Sun, so the delay between the Sun and LISA is counted twice. The merger arrives too early or too
+  late by that delay, which is up to 500 s and depends on the sky position. This is issue 27.
 
-**Is link 12 the right normal vector for** ``n1`` **?**
-``d_EvaluateGslr`` in ``cutils/Response.cu`` takes the direction of ``n1`` from link 12. This was never
-checked.
-*To settle it:* compare the response of each link with the time-domain response of lisatools, for the
-same source and orbits. *Open since February 2024.*
-
-**Is the amplitude of PhenomHM that of LALSimulation?**
-``amp0`` in ``cutils/PhenomHMWaveform.cu`` carried the note "check if this is right units". The units are
-right by reading: total mass in metres, times total mass in seconds, over the distance in metres. The
-number was not compared.
-*To settle it:* compare one amplitude with LALSimulation, as an optional test. *Open since 2019.*
-
-**How large is the error of the 500 s at the ends of the orbits?**
-``PhenomHMAmpPhase.__call__`` leaves out the frequencies that the signal passes within 500 s of the start
-and the end of the orbits, with a linear interpolation (``waveforms/phenomhm.py``).
-*To settle it:* vary the 500 s, watch the inner product, and write down the error. *Open since August 2024.*
+Measured in A and E with ``pyResponseTDI``, for four kinds of binaries from 1.5e5 to 6e6 solar masses, with equal arms and
+with ``ESAOrbits``: the mismatch is of order one. With the best shift in time and phase it is 0.002 to 0.5. The SNR is wrong
+by up to 6 per cent. With both corrections the mismatch is below 1e-4 for the lightest binary and below 1e-5 for the others.
+A study that makes its data and its templates with this response is consistent with itself, except for what it
+says about real positions on the sky.
+*To settle it:* the correction is known, but it changes every result of these two classes, so the maintainer decides.
+*Open since February 2024.*
 
 **When is a template too loud at the end of the buffer?**
 ``HeterodynedLikelihood.get_ll`` rejects a template if the last frequency of the outer buffer still adds

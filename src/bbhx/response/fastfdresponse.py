@@ -51,7 +51,12 @@ class LISATDIResponse(BBHxParallelModule):
     must therefore be expressed in the frame of the orbit data, and that frame must be
     the ecliptic for the analytic delay to agree with it (true for the packaged LISA
     Analysis Tools orbit files, whose positions are SSB-ecliptic whatever their ``frame``
-    label). The page :doc:`/general/todos` has the open questions on this convention.
+    label).
+
+    Warning:
+        The result is not that of the time-domain response of LISA Analysis Tools: the arms are
+        exchanged, and the delay :math:`\phi_R` is in the transfer functions as well, through the
+        spacecraft positions. The page :doc:`/general/todos` has the size of the two errors.
 
     This class has GPU capability.
 
@@ -66,9 +71,9 @@ class LISATDIResponse(BBHxParallelModule):
         rescaled: If ``True``, drop the overall TDI prefactors (``2i sin(2x) e^{2ix}`` for
             XYZ; the A/E and T factors for AET) to avoid infinities at high frequency.
             Default ``False``.
-        tdi2: If ``True``, multiply the AET output by :math:`-2i \sin(4x) e^{4ix}`,
+        tdi2: If ``True``, multiply the output by :math:`-2i \sin(4x) e^{4ix}`,
             :math:`x = \pi f L / c`: the TDI 1 -> TDI 2 conversion for equal armlengths.
-            Ignored for ``TDItag="XYZ"``. Default ``False``.
+            Default ``False``.
         order_fresnel_stencil (int, optional): Order of the Fresnel stencil in the
             response. Currently, anything above 0 is not implemented (raises
             ``NotImplementedError``). This is left in for future compatibility.

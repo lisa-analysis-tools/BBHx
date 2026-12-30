@@ -529,16 +529,16 @@ class BBHWaveformFD(BBHxParallelModule):
             ``lam`` / ``beta`` enter the transfer functions together with the spacecraft
             positions of ``response_gen.orbits`` (they must be in that orbit data's frame)
             and the orbital-delay phase through an analytic circular orbit in the ecliptic
-            plane, so the two agree only for ecliptic orbit data (the packaged LISA
+            plane, so the two belong together only for ecliptic orbit data (the packaged LISA
             Analysis Tools orbit files hold SSB-ecliptic positions whatever their
             ``frame`` label; Mojito ``L1Orbits`` loaded with ``frame="icrs"`` do not).
-            The merger arrival time does not follow the sky position at fixed
-            ``t_ref`` the way the LISA Analysis Tools time-domain response does (see
-            :doc:`/general/todos`).
+            The channels are NOT those of the LISA Analysis Tools time-domain response: the
+            arms of LISA are exchanged, and the light travel time between the Sun and LISA is
+            counted twice. Do not analyse data from another code with this waveform. The
+            errors, their size and the correction are in :doc:`/general/todos`.
         """
 
-        # The merger arrival time does not follow the sky position at fixed ``t_ref``:
-        # measured numbers and the suspected cause are in docs/source/general/todos.rst
+        # The response has two known errors: see docs/source/general/todos.rst
         # make sure everything is at least a 1D array
         m1 = np.atleast_1d(m1)
         m2 = np.atleast_1d(m2)
