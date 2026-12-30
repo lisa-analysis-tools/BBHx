@@ -45,18 +45,9 @@ class LISATDIResponse(BBHxParallelModule):
     them into first-generation TDI with the constant armlength ``orbits.armlength`` (a
     fixed, non-breathing armlength), multiplies in the spin-weighted spherical harmonics
     of ``(inc, phi_ref)`` and the polarization ``psi``, and adds the orbital-delay phase
-    :math:`\phi_R = 2\pi f\, k \cdot p_0 / c` to the mode phase (the transfer functions are
-    also multiplied by :math:`e^{-i\phi_R}`), where ``p0`` is an analytic circular orbit of
-    radius ``AU_SI`` in the ecliptic plane at angle ``Omega0 * t``. ``lam`` / ``beta``
-    must therefore be expressed in the frame of the orbit data, and that frame must be
-    the ecliptic for the analytic delay to agree with it (true for the packaged LISA
-    Analysis Tools orbit files, whose positions are SSB-ecliptic whatever their ``frame``
-    label).
-
-    Warning:
-        The result is not that of the time-domain response of LISA Analysis Tools: the arms are
-        exchanged, and the delay :math:`\phi_R` is in the transfer functions as well, through the
-        spacecraft positions. The page :doc:`/general/todos` has the size of the two errors.
+    :math:`\phi_R = 2\pi f\, k \cdot p_0 / c` to the mode phase, where ``p0`` is the centre of the
+    three spacecraft. The transfer functions hold the rest, with the spacecraft positions
+    relative to ``p0``. ``lam`` / ``beta`` must be in the frame of the orbit data.
 
     This class has GPU capability.
 

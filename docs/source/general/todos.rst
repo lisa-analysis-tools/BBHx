@@ -10,25 +10,6 @@ remove both. Last reviewed: 30 December 2026.
 Physics and accuracy
 --------------------
 
-**The frequency-domain response exchanges the arms and counts the orbital delay twice.**
-``BBHWaveformFD`` and ``LISATDIResponse`` do not give the channels of the time-domain response of lisatools.
-There are two errors in ``cutils/Response.cu``, both since version 1.1.0, when the orbits came in:
-
-- ``d_EvaluateGslr`` needs ``n1`` from spacecraft 2 to 3, ``n2`` from 3 to 1 and ``n3`` from 1 to 2. These are the links
-  32, 13 and 21. It reads 12, 23 and 31. At low frequencies this only renumbers the spacecraft: X is what Z should be,
-  Y is X, and Z is Y.
-- The positions of the spacecraft have to be relative to the point ``p0`` whose delay goes into the phase. They are
-  measured from the Sun, so the delay between the Sun and LISA is counted twice. The merger arrives too early or too
-  late by that delay, which is up to 500 s and depends on the sky position. This is issue 27.
-
-Measured in A and E with ``pyResponseTDI``, for four kinds of binaries from 1.5e5 to 6e6 solar masses, with equal arms and
-with ``ESAOrbits``: the mismatch is of order one. With the best shift in time and phase it is 0.002 to 0.5. The SNR is wrong
-by up to 6 per cent. With both corrections the mismatch is below 1e-4 for the lightest binary and below 1e-5 for the others.
-A study that makes its data and its templates with this response is consistent with itself, except for what it
-says about real positions on the sky.
-*To settle it:* the correction is known, but it changes every result of these two classes, so the maintainer decides.
-*Open since February 2024.*
-
 **On a CPU, the heterodyned likelihood leaves out the last frequency bin.**
 The loop of ``hdynLikelihood`` in ``cutils/Likelihood.cu`` ends at ``data_length - 1`` in the CPU version. The constants of the
 bins are at the positions 1 to ``data_length - 1``, so the last bin is missing. The GPU version has it, and so has

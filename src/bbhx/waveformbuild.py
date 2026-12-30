@@ -526,19 +526,12 @@ class BBHWaveformFD(BBHxParallelModule):
                 to the end of the orbit data).
 
         Warning:
-            ``lam`` / ``beta`` enter the transfer functions together with the spacecraft
-            positions of ``response_gen.orbits`` (they must be in that orbit data's frame)
-            and the orbital-delay phase through an analytic circular orbit in the ecliptic
-            plane, so the two belong together only for ecliptic orbit data (the packaged LISA
-            Analysis Tools orbit files hold SSB-ecliptic positions whatever their
-            ``frame`` label; Mojito ``L1Orbits`` loaded with ``frame="icrs"`` do not).
-            The channels are NOT those of the LISA Analysis Tools time-domain response: the
-            arms of LISA are exchanged, and the light travel time between the Sun and LISA is
-            counted twice. Do not analyse data from another code with this waveform. The
-            errors, their size and the correction are in :doc:`/general/todos`.
+            ``lam`` / ``beta`` have to be in the frame of the orbit data of ``response_gen.orbits``.
+            It is the ecliptic for the packaged LISA Analysis Tools orbit files, whatever their
+            ``frame`` label, and not for Mojito ``L1Orbits`` loaded with ``frame="icrs"``. The
+            conversion of ``t_obs_start`` and ``t_obs_end`` expects the ecliptic.
         """
 
-        # The response has two known errors: see docs/source/general/todos.rst
         # make sure everything is at least a 1D array
         m1 = np.atleast_1d(m1)
         m2 = np.atleast_1d(m2)

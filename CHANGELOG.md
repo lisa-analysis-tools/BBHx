@@ -9,6 +9,11 @@ is, as on GitHub.
 
 ### Before you upgrade
 
+- **Did you use `BBHWaveformFD` or `LISATDIResponse` of version 1.1.0 or later?** The channels were
+  wrong, and they are different now. The arms of LISA were exchanged, and the light travel time between
+  the Sun and LISA was counted twice, so that the merger arrived up to 500 s too early or too late.
+  Sky positions and arrival times from data of another code need a new analysis. The channels agree
+  with the time-domain response of lisatools now. (#27)
 - **Did you use `TDItag="XYZ"` with `tdi2=True`?** The result was TDI 1, without a message. It is TDI 2
   now. Check earlier results. This correction is in 1.2.6 as well. (#24, proposed by `nnrui`)
 - **`phase_marginalize` is now `phase_maximize`,** in the likelihoods. That is what it does: it takes
@@ -58,10 +63,6 @@ is, as on GitHub.
 
 ### Known issues
 
-- **The frequency-domain response (`BBHWaveformFD`, `LISATDIResponse`) has two errors since 1.1.0.**
-  The arms of LISA are exchanged, and the light travel time between the Sun and LISA is counted twice,
-  so that the merger arrives up to 500 s too early or too late. Do not analyse data from another code
-  with it. (#27)
 - `HeterodynedLikelihood` on a CPU leaves out the last frequency bin. Use it only with data that go
   on beyond the ringdown of the binary.
 - The page "Open TODOs" of the documentation has the numbers, and what else is not settled.
