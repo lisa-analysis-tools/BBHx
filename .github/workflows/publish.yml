@@ -127,12 +127,6 @@ jobs:
           #   arch: x86_64
           #   macos_ver: 15.0
           - release: cpu
-            os: macos-14
-            kind: core
-            reqpython: '>=3.10'
-            arch: arm64
-            macos_ver: 14.0
-          - release: cpu
             os: macos-15
             kind: core
             reqpython: '>=3.10'
