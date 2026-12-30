@@ -15,7 +15,7 @@ sprint's MBH-physics owner, home of :class:`bbhx.mbhtdionfly.MBHTDIonFly` and th
 Plus the phentax sampling<->waveform transform containers.
 
 lisatools has newer copies of these classes and does not use this module in its stock fits.
-Whether it stays is open: see docs/source/general/todos.rst
+The proposal is to merge the two: see docs/source/general/todos.rst
 
 ``phentax`` (external, ``asantini29/phentax``, not on PyPI) installs via the
 ``phentax`` extra (``pip install 'bbhx[phentax]'``); it is imported lazily so
@@ -154,7 +154,7 @@ class IMRPhenomTHMWaveform:
         # with merger at t=0. Setting ``t_min = -t_plunge`` and ``T = Tobs``
         # makes the returned ``ceil(T/dt)`` samples align with our target
         # ``[0, Tobs)`` grid sample-for-sample.
-        _, mask_phen, hp_phen, hx_phen = self._phentax.compute_polarizations(
+        times_phen, mask_phen, hp_phen, hx_phen = self._phentax.compute_polarizations(
             m1=float(m1),
             m2=float(m2),
             chi1z=float(s1z),
@@ -175,6 +175,17 @@ class IMRPhenomTHMWaveform:
         hp = np.asarray(hp_phen, dtype=np.float64).reshape(-1)
         hx = np.asarray(hx_phen, dtype=np.float64).reshape(-1)
         mask = np.asarray(mask_phen, dtype=bool).reshape(-1)
+
+        # Newer versions of phentax end their grid shortly after the merger, wherever it was
+        # asked to begin. Read as if it began at t_min, the merger would come hours late.
+        ours = np.flatnonzero(mask) * self.dt - t_plunge_f
+        off = np.abs(np.asarray(times_phen, dtype=np.float64).reshape(-1)[mask] - ours)
+        if off.size and off.max() > 1e-3 * self.dt:
+            raise RuntimeError(
+                f"phentax returned samples up to {off.max():.1f} s away from the times that this "
+                "wrapper asks for, so the signal would be misplaced. Use "
+                "lisatools.sources.bbh.PhenomTHMTDIWaveform, or get_mbh_tdionfly_gen of this module."
+            )
 
         # Zero out invalid samples flagged by phentax's adaptive/uniform grid.
         hp = np.where(mask, hp, 0.0)
