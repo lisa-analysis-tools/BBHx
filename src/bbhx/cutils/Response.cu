@@ -54,7 +54,8 @@ CUDA_CALLABLE_MEMBER
 d_Gslr_holder d_EvaluateGslr(double t, double f, cmplx *H, double *k, int response, double *p0, Orbits *orbits)
 {
     // response == 1 is full, response anything else is constellation
-    // Trajectories, p0 used only for the full response
+    // p0 is the reference point: the positions of the spacecraft are taken relative to it, and the
+    // full response adds the delay of p0 itself.
     cmplx I(0.0, 1.0);
     cmplx m_I(0.0, -1.0);
     double alpha = Omega0 * t;
@@ -84,23 +85,23 @@ d_Gslr_holder d_EvaluateGslr(double t, double f, cmplx *H, double *k, int respon
 
 #endif
     Vec tmp = orbits->get_pos(t, 1);
-    p1L[0] = tmp.x;
-    p1L[1] = tmp.y;
-    p1L[2] = tmp.z;
+    p1L[0] = tmp.x - p0[0];
+    p1L[1] = tmp.y - p0[1];
+    p1L[2] = tmp.z - p0[2];
 
     tmp = orbits->get_pos(t, 2);
-    p2L[0] = tmp.x;
-    p2L[1] = tmp.y;
-    p2L[2] = tmp.z;
+    p2L[0] = tmp.x - p0[0];
+    p2L[1] = tmp.y - p0[1];
+    p2L[2] = tmp.z - p0[2];
 
     tmp = orbits->get_pos(t, 3);
-    p3L[0] = tmp.x;
-    p3L[1] = tmp.y;
-    p3L[2] = tmp.z;
+    p3L[0] = tmp.x - p0[0];
+    p3L[1] = tmp.y - p0[1];
+    p3L[2] = tmp.z - p0[2];
 
-    // n1
-    // TODO: need to check this
-    tmp = orbits->get_normal_unit_vec(t, 12);
+    // Link ij goes from spacecraft j to spacecraft i.
+    // n1: from 2 to 3
+    tmp = orbits->get_normal_unit_vec(t, 32);
     n[0] = tmp.x;
     n[1] = tmp.y;
     n[2] = tmp.z;
@@ -108,8 +109,8 @@ d_Gslr_holder d_EvaluateGslr(double t, double f, cmplx *H, double *k, int respon
     double kn1 = d_dot_product_1d(k, n);
     cmplx n1Hn1 = d_vec_H_vec_product(n, H, n); // np.dot(n1, np.dot(H, n1))
 
-    // n2
-    tmp = orbits->get_normal_unit_vec(t, 23);
+    // n2: from 3 to 1
+    tmp = orbits->get_normal_unit_vec(t, 13);
     n[0] = tmp.x;
     n[1] = tmp.y;
     n[2] = tmp.z;
@@ -120,8 +121,8 @@ d_Gslr_holder d_EvaluateGslr(double t, double f, cmplx *H, double *k, int respon
     double kn2 = d_dot_product_1d(k, n);
     cmplx n2Hn2 = d_vec_H_vec_product(n, H, n); // np.dot(n1, np.dot(H, n1))
 
-    // n3
-    tmp = orbits->get_normal_unit_vec(t, 31);
+    // n3: from 1 to 2
+    tmp = orbits->get_normal_unit_vec(t, 21);
     n[0] = tmp.x;
     n[1] = tmp.y;
     n[2] = tmp.z;
@@ -283,15 +284,15 @@ d_transferL_holder d_JustLISAFDresponseTDI(cmplx *H, double f, double t, double 
     kvec[2] = -sin(beta);
 
     // funcp0
-    // TODO: fix
-    double alpha = Omega0 * t;
-    double c = cos(alpha);
-    double s = sin(alpha);
-    double a = AU_SI;
-
-    p0[0] = a * c;
-    p0[1] = a * s;
-    p0[2] = 0. * t;
+    // the reference point is the centre of the three spacecraft
+    p0[0] = p0[1] = p0[2] = 0.0;
+    for (int sc = 1; sc <= 3; sc += 1)
+    {
+        Vec pos = orbits->get_pos(t, sc);
+        p0[0] += pos.x / 3.0;
+        p0[1] += pos.y / 3.0;
+        p0[2] += pos.z / 3.0;
+    }
 
     // dot kvec with p0
     double kR = d_dot_product_1d(kvec, p0);
@@ -375,6 +376,8 @@ void response_modes(double *phases, double *response_out, int binNum, int mode_i
         double phase_change = transferL.phaseRdelay;
 
         // adjust phase
+        // The delay from the Sun to p0 goes into the phase, which is smooth. The factor
+        // exp(-i phaseRdelay) above took it out of the transfer functions.
         phases[mode_index] += phase_change;
     }
 }
