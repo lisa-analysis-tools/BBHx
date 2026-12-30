@@ -529,8 +529,8 @@ class BBHWaveformFD(BBHxParallelModule):
 
         Warning:
             ``lam`` / ``beta`` have to be in the frame of the orbit data of ``response_gen.orbits``.
-            It is the ecliptic for the packaged LISA Analysis Tools orbit files, whatever their
-            ``frame`` label, and not for Mojito ``L1Orbits`` loaded with ``frame="icrs"``. The
+            It is the ecliptic for the packaged LISA Analysis Tools orbit files, unless they are
+            made with ``frame="icrs"``, and ICRS for Mojito ``L1Orbits`` loaded that way. The
             conversion of ``t_obs_start`` and ``t_obs_end`` expects the ecliptic.
         """
 

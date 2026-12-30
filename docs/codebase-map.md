@@ -296,12 +296,11 @@ other LISA Analysis Tools repo (GBGPU, FastEMRIWaveforms, Eryn, lisa-on-gpu) imp
   `t_ref` / `phi_ref` therefore refer to the PhenomD (2,2) amplitude-peak frequency.
   `phi_ref` is applied by the response (`Y_lm(inc, phi_ref)`), not by the waveform kernel.
 - **FD response frame:**
-  - the transfer functions use the orbit file's spacecraft positions, while the
-    orbital-delay phase uses an analytic circular ecliptic orbit (`Response.cu`,
-    see `docs/source/general/todos.rst`); `lam` / `beta` agree with both only for ecliptic orbit data (the
-    packaged LAT orbit files are SSB-ecliptic whatever their `frame="icrs"` label);
-  - `phaseRdelay` is applied to both the transfer functions and the phases, and the merger
-    arrival time does not follow the sky position (same page);
+  - `lam` / `beta` are in the frame of the orbit data (`Response.cu`): ecliptic for the packaged
+    LAT orbit files, unless they are made with `frame="icrs"`;
+  - the delay between the Sun and the centre of the spacecraft goes into the phase
+    (`phaseRdelay`), the rest into the transfer functions. `t_ref` is the arrival time at the
+    solar-system barycentre;
   - `LISATDIResponse(orbits=None)` builds `EqualArmlengthOrbits()` with the default
     backend resolution, then asserts that its flavor matches, so pass orbits explicitly.
 - **TDI-on-the-fly sky frame:** `MBHTDIonFly` / `SOBBHTDIonFly` read `(ra, dec, psi)` in
