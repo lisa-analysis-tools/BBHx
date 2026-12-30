@@ -317,7 +317,9 @@ class MBHTDIonFly(BBHxParallelModule):
             upsample_t_arr = xp.asarray(upsample_t_arr)
             nt = upsample_t_arr.shape[-1]
 
-            # Each walker covers its own time span, so "in range" is per-bin.
+            # Each walker covers its own time span, so "in range" is per-bin. The
+            # span ends where the scalar path ends it, which counts nodes from
+            # the member's own last one and not from the longest of the batch.
             # eval_spline_vals accepts a 2-D (nbins, n_new) grid of per-bin
             # evaluation times, so instead of looping we build one: in-range
             # points take the upsample value, out-of-range points are CLAMPED
@@ -326,7 +328,8 @@ class MBHTDIonFly(BBHxParallelModule):
             # the scalar path leaves out-of-range samples at zero).
             t_win = output.t_arr                       # (nbins, N_eval)
             lo = t_win[:, :1]                          # (nbins, 1)
-            hi = t_win[:, -1:]
+            last = np.repeat(counts - tdi_buffer - 1, nmodes)
+            hi = t_input[xp.arange(nbins), xp.asarray(last)][:, None]
             in_range = (upsample_t_arr[None, :] >= lo) & (
                 upsample_t_arr[None, :] <= hi)         # (nbins, nt)
             t_eval = xp.where(in_range, upsample_t_arr[None, :], hi)
