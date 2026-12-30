@@ -62,6 +62,8 @@ is, as on GitHub.
   The arms of LISA are exchanged, and the light travel time between the Sun and LISA is counted twice,
   so that the merger arrives up to 500 s too early or too late. Do not analyse data from another code
   with it. (#27)
+- `HeterodynedLikelihood` on a CPU leaves out the last frequency bin. Use it only with data that go
+  on beyond the ringdown of the binary.
 - The page "Open TODOs" of the documentation has the numbers, and what else is not settled.
 
 ## 1.2.3 and earlier
