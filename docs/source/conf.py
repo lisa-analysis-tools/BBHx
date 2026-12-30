@@ -19,6 +19,7 @@ extensions = [
     "IPython.sphinxext.ipython_console_highlighting",
 ]
 import shutil
+# The only copies in the repository are those in examples/.
 shutil.copy(
     "../../examples/bbhx_tutorial.ipynb",
     "bbhx_tutorial.ipynb",)
