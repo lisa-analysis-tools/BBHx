@@ -273,11 +273,13 @@ if(BBHX_WITH_CPU)
   # (Interpolate.cxx) is enough.
 endif()
 
-# LAPACKE: Interpolate + Likelihood need it. Detect once (idempotent).
+# LAPACKE: the CPU build of Interpolate needs it. On a GPU, it calls cuSPARSE.
 # GBT's get_lapacke() reads the GBT_LAPACKE_DETECT_WITH / GBT_LAPACKE_FETCH
 # options declared in the root CMakeLists.txt and sets GBT_LAPACKE_LIBS +
 # GBT_LAPACKE_INCLUDE_DIR.
-get_lapacke()
+if(BBHX_WITH_CPU)
+  get_lapacke()
+endif()
 
 
 # (Cython sections for interp / likelihood / response / waveformbuild /
@@ -352,10 +354,7 @@ if(BBHX_WITH_GPU)
   target_include_directories(bbhx_gpu_cbbhx PRIVATE
     "${LISATOOLS_CUTILS}"
     "${GBT_CUTILS}"
-    "${GBT_LAPACKE_INCLUDE_DIR}" # lapacke.h (for Interpolate.cu's tridiagonal solver)
   )
-  target_link_libraries(bbhx_gpu_cbbhx LINK_PUBLIC ${GBT_LAPACKE_LIBS}
-                        ${GBT_LAPACKE_EXTRA_LIBS})
   set_property(TARGET bbhx_gpu_cbbhx PROPERTY CUDA_ARCHITECTURES ${BBHX_CUDA_ARCH})
   set_property(TARGET bbhx_gpu_cbbhx PROPERTY CUDA_SEPARABLE_COMPILATION ON)
   set_property(TARGET bbhx_gpu_cbbhx PROPERTY CUDA_RESOLVE_DEVICE_SYMBOLS ON)
