@@ -119,11 +119,6 @@ No BBHx waveform, response or likelihood kernel runs there.
   - It was validated bitwise-identical to the LAT script before the script was
     removed. LAT builds it in `stock/erebor/wrappers.get_mbh_tdionfly_gen`,
     only with `USE_TDIONFLY=1`.
-- **2026-07-01 (from LAT settings files):** `bbhx.mbhphentax`, a set of legacy
-  phentax adapters. The only importer is the legacy LAT
-  `global_fit_input/mbh_phentax_only_global_fit_settings.py`, and the LAT stock
-  recipes use their own copies in `stock/erebor/wrappers.py`. Whether they stay is on
-  `docs/source/general/todos.rst`.
 
 **Phentax + sobbhx waveform expansion** (plan, not started): a
 `waveforms/phentax/` subpackage for the PhenomTAX waveform and a
