@@ -467,8 +467,9 @@ class BBHWaveformFD(BBHxParallelModule):
             psi (float or np.ndarray): Polarization angle (rad), in ``[0, pi]``.
             t_ref (float or np.ndarray): Time (s) at which the (2,2) mode reaches the
                 reference frequency above (about the merger time); every mode's t(f) is
-                shifted by ``t_ref``. It is read on the time axis of
-                ``response_gen.orbits``. Intended as an SSB-frame time; see Warning.
+                shifted by ``t_ref``. It is the arrival time at the solar-system barycentre
+                (SSB), on the time axis of ``response_gen.orbits``. The signal reaches LISA
+                up to about 500 s earlier or later, depending on the sky position.
             t_obs_start (float or np.ndarray, optional): Start of the observation in years,
                 a LISA-frame time measured from ``t = 0`` (scalar or one per binary);
                 converted per binary to an SSB time with
