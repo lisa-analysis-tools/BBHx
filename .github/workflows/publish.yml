@@ -26,7 +26,7 @@ jobs:
           echo "BBHXWHL_BUILD=true" >> "$GITHUB_ENV"
           echo "BBHXWHL_PUBLISH=true" >> "$GITHUB_ENV"
       - name: add core-suffix on non-official repo
-        if: github.event.repository.full_name != 'mikekatz04/BBHx'
+        if: github.event.repository.full_name != 'lisa-analysis-tools/BBHx'
         run: |
           echo "BBHXWHL_CORE_SUFFIX=true" >> "$GITHUB_ENV"
       - name: output results
@@ -84,21 +84,23 @@ jobs:
             os: ubuntu-latest
             arch: x86_64
             kind: core
-            reqpython: '>=3.9'
+            reqpython: '>=3.10'
           - release: cuda11x
             os: ubuntu-latest
             arch: x86_64
             kind: cuda_plugin
             cuda_major: 11
             cuda_minor: 8
-            reqpython: '>=3.9'
+            gcc_version: 11
+            reqpython: '>=3.10'
           - release: cuda12x
             os: ubuntu-latest
             arch: x86_64
             kind: cuda_plugin
             cuda_major: 12
             cuda_minor: 4
-            reqpython: '>=3.9'
+            gcc_version: 13
+            reqpython: '>=3.10'
           - release: cpu
             os: ubuntu-24.04-arm
             arch: aarch64
@@ -127,13 +129,13 @@ jobs:
           - release: cpu
             os: macos-14
             kind: core
-            reqpython: '>=3.9'
+            reqpython: '>=3.10'
             arch: arm64
             macos_ver: 14.0
           - release: cpu
             os: macos-15
             kind: core
-            reqpython: '>=3.9'
+            reqpython: '>=3.10'
             arch: arm64
             macos_ver: 15.0
     steps:
@@ -195,11 +197,19 @@ jobs:
           CIBW_SKIP: pp*
           CIBW_PROJECT_REQUIRES_PYTHON: ${{ matrix.reqpython }}
           CIBW_ARCHS_MACOS: ${{ matrix.arch }}
+          # clang and the C++ library of macOS: a second copy of libstdc++ next to the
+          # one in the lisaanalysistools wheel aborts Python
+          CIBW_BEFORE_ALL: brew install lapack
           CIBW_CONFIG_SETTINGS: >
             cmake.define.BBHX_WITH_GPU=OFF
+            cmake.define.BBHX_LAPACKE_DETECT_WITH=PKGCONFIG
+            cmake.define.BBHX_LAPACKE_FETCH=OFF
           # TODO: check this
           # CIBW_TEST_COMMAND: python -m bbhx.tests --disable testfile
           CIBW_ENVIRONMENT: >
+            CC=clang
+            CXX=clang++
+            PKG_CONFIG_PATH="$(brew --prefix lapack)/lib/pkgconfig"
             SETUPTOOLS_SCM_PRETEND_VERSION="${{ needs.version.outputs.version }}"
           MACOSX_DEPLOYMENT_TARGET: ${{ matrix.macos_ver }}
       - name: Build core wheels (Linux)
@@ -210,8 +220,10 @@ jobs:
           CIBW_ARCHS_LINUX: ${{ matrix.arch }}
           CIBW_SKIP: pp* *musllinux*
           CIBW_MANYLINUX_AARCH64_IMAGE: manylinux_2_28
+          CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
           CIBW_CONFIG_SETTINGS: >
             cmake.define.BBHX_WITH_GPU=OFF
+            cmake.define.BBHX_MARCH=x86-64-v3
           CIBW_ENVIRONMENT: >
             SETUPTOOLS_SCM_PRETEND_VERSION="${{ needs.version.outputs.version }}"
           # CIBW_TEST_COMMAND: python -m bbhx.tests --disable testfile
@@ -222,14 +234,15 @@ jobs:
           CIBW_PROJECT_REQUIRES_PYTHON: ${{ matrix.reqpython }}
           CIBW_ARCHS_LINUX: ${{ matrix.arch }}
           CIBW_SKIP: pp* *musllinux*
+          CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
           CIBW_CONFIG_SETTINGS: >
             cmake.define.BBHX_WITH_GPU=ONLY
             cmake.define.BBHX_CUDA_ARCH="60;70;75;80;86;90"
           CIBW_BEFORE_ALL: >
-            yum install -y devtoolset-11-gcc-c++ &&
-            yum-config-manager --add-repo https://developer.download.nvidia.com/compute/cuda/repos/rhel7/x86_64/cuda-rhel7.repo &&
-            yum install -y cuda-compiler-${{ matrix.cuda_major }}-${{ matrix.cuda_minor }}.${{ matrix.arch }} cuda-libraries-${{ matrix.cuda_major }}-${{ matrix.cuda_minor }} cuda-libraries-devel-${{ matrix.cuda_major }}-${{ matrix.cuda_minor }}
-          CIBW_BEFORE_BUILD: source /opt/rh/devtoolset-11/enable
+            dnf install -y scl-utils gcc-toolset-${{ matrix.gcc_version }} epel-release &&
+            dnf config-manager --add-repo https://developer.download.nvidia.com/compute/cuda/repos/rhel7/x86_64/cuda-rhel7.repo &&
+            dnf install -y cuda-toolkit-${{ matrix.cuda_major }}-${{ matrix.cuda_minor }}.${{ matrix.arch }}
+          CIBW_BEFORE_BUILD: source scl_source enable gcc-toolset-${{ matrix.gcc_version }}
           CIBW_ENVIRONMENT: >
             PATH="/usr/local/cuda/bin:${PATH}"
             LD_LIBRARY_PATH="/usr/local/cuda/lib64:${LD_LIBRARY_PATH}"
@@ -239,6 +252,7 @@ jobs:
             CUDADIR=/usr/local/cuda
             CC=gcc
             CXX=g++
+            CUDACXX="nvcc -ccbin /opt/rh/gcc-toolset-${{ matrix.gcc_version }}/root/usr/bin/gcc"
             SETUPTOOLS_SCM_PRETEND_VERSION="${{ needs.version.outputs.version }}"
           CIBW_REPAIR_WHEEL_COMMAND: auditwheel repair -w {dest_dir} {wheel} --exclude "libcudart.so.${{ matrix.cuda_major }}" --exclude "libcusparse.so.${{ matrix.cuda_major }}" --exclude "libcublas.so.${{ matrix.cuda_major }}" --exclude "libnvJitLink.so.${{ matrix.cuda_major }}" --exclude "libcublasLt.so.${{ matrix.cuda_major }}"
       # =====================
