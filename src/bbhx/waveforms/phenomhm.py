@@ -28,6 +28,8 @@ stage of :class:`bbhx.waveformbuild.BBHWaveformFD`. The PhenomD ringdown / dampi
 frequencies come from the QNM tables of :mod:`bbhx.waveforms.ringdownphenomd`.
 """
 
+import logging
+
 import numpy as np
 from scipy.interpolate import CubicSpline
 
@@ -35,6 +37,8 @@ from ..utils.citations import katz_citations, phenomd_citations, phenomhm_citati
 from ..utils.constants import *
 from ..waveforms.ringdownphenomd import *
 from ..utils.parallelbase import BBHxParallelModule
+
+logger = logging.getLogger(__name__)
 
 
 class PhenomHMAmpPhase(BBHxParallelModule):
@@ -499,12 +503,13 @@ class PhenomHMAmpPhase(BBHxParallelModule):
             self.fdamp[fix_ring_f] = 1e-2
             distance[fix_ring_f] *= 1e20
 
-            print(
-                "FIX FIX FIX FREQ:", 
+            logger.warning(
+                "No ringdown frequency for these binaries, so their waveform is set to "
+                "almost zero (distance x 1e20): m1=%s m2=%s chi1z=%s chi2z=%s",
                 m1[fix_ring_f],
                 m2[fix_ring_f],
                 chi1z[fix_ring_f],
-                chi2z[fix_ring_f]
+                chi2z[fix_ring_f],
             )
 
         if not self.run_phenomd:

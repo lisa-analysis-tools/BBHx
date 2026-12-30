@@ -26,19 +26,11 @@ channels of PhenomHM / PhenomD signals. Its templates feed
 
 The global-fit production runs import this module (through
 ``lisatools.sources.bbh.waveform``) but do not evaluate it: their MBH waveform is phentax
-plus the LISA Analysis Tools response. Importing the module prints ``No CuPy`` when ``cupy``
-is not installed.
+plus the LISA Analysis Tools response.
 """
 
 import numpy as np
 import warnings
-
-# import gpu stuff
-try:
-    import cupy as cp
-
-except (ImportError, ModuleNotFoundError) as e:
-    print("No CuPy")
 
 from .waveforms.phenomhm import PhenomHMAmpPhase
 from .response.fastfdresponse import LISATDIResponse
