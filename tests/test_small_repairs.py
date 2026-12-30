@@ -1,6 +1,8 @@
 """Things that failed, or changed the input, before."""
 
+import inspect
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -79,6 +81,44 @@ class BufferTest(unittest.TestCase):
                 np.testing.assert_allclose(ll, -5e299)
                 ll = LoudBuffer(1e-3).get_ll([1.0], phase_maximize=phase_maximize)
                 np.testing.assert_allclose(ll, -0.5, atol=1e-3)
+
+
+def one_signal(*params, freqs, **kwargs):
+    """A flat signal in three channels between 1 and 5 mHz."""
+    inside = (freqs > 1e-3 * (1 - 1e-9)) & (freqs < 5e-3 * (1 + 1e-9))
+    return np.where(inside, 1.0 + 0.0j, 0.0) * np.ones((3, 1))
+
+
+class DefaultArgumentsTest(unittest.TestCase):
+    def test_objects_do_not_share_their_default_arguments(self):
+        freqs = np.arange(1, 1000) * 1e-5
+
+        def make():
+            return HeterodynedLikelihood(
+                one_signal, freqs, one_signal(freqs=freqs), np.ones(1), 16, force_backend="cpu")
+
+        first, second = make(), make()
+        first.template_gen_kwargs["modes"] = first.reference_gen_kwargs["modes"] = [(3, 3)]
+        for other in (second, make()):
+            self.assertNotIn("modes", other.template_gen_kwargs)
+            self.assertNotIn("modes", other.reference_gen_kwargs)
+
+    def test_no_argument_has_a_list_or_a_dictionary_as_default(self):
+        for function in (BBHWaveformFD.__init__, BBHWaveformFD.__call__,
+                         HeterodynedLikelihood.__init__, HeterodynedLikelihood.init_heterodyne_info,
+                         NewHeterodynedLikelihood.__init__, NewHeterodynedLikelihood.init_heterodyne_info):
+            for name, argument in inspect.signature(function).parameters.items():
+                with self.subTest(function=function.__qualname__, argument=name):
+                    self.assertNotIsInstance(argument.default, (dict, list))
+
+
+class CupyTimesTest(unittest.TestCase):
+    def test_a_device_array_for_the_observation_times_is_refused(self):
+        # a stand-in for a GPU: its arrays are those of numpy
+        gen = mock.Mock(xp=np, backend=mock.Mock(uses_gpu=True))
+        for name in ("t_obs_start", "t_obs_end"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, name + ".*CuPy"):
+                BBHWaveformFD.__call__(gen, *np.ones(12), **{name: np.ones(1)})
 
 
 if __name__ == "__main__":
