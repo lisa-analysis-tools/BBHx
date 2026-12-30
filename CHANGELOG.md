@@ -14,6 +14,8 @@ is, as on GitHub.
   the Sun and LISA was counted twice, so that the merger arrived up to 500 s too early or too late.
   Sky positions and arrival times from data of another code need a new analysis. The channels agree
   with the time-domain response of lisatools now. (#27)
+- **Did you use `HeterodynedLikelihood` on a CPU, with data that end inside the signal?** The last
+  frequency bin was missing. The log-likelihood had an offset, and lost the information in that bin.
 - **Did you use `TDItag="XYZ"` with `tdi2=True`?** The result was TDI 1, without a message. It is TDI 2
   now. Check earlier results. This correction is in 1.2.6 as well. (#24, proposed by `nnrui`)
 - **`phase_marginalize` is now `phase_maximize`,** in the likelihoods. That is what it does: it takes
@@ -68,8 +70,6 @@ is, as on GitHub.
 
 ### Known issues
 
-- `HeterodynedLikelihood` on a CPU leaves out the last frequency bin. Use it only with data that go
-  on beyond the ringdown of the binary.
 - The page "Open TODOs" of the documentation has the numbers, and what else is not settled.
 
 ## 1.2.3 and earlier

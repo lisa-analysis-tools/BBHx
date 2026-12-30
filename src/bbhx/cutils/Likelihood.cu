@@ -375,7 +375,7 @@ void hdynLikelihood(cmplx* likeOut1, cmplx* likeOut2,
         for (int channel = 0; channel < nChannels; channel += 1)
         {
             prevFreq = 0.0;
-            for (int jj = 0; jj < data_length - 1; jj += 1)
+            for (int jj = 0; jj < data_length; jj += 1)
             {
                 A0 = dataConstants[(0 * nChannels + channel) * data_length + jj];
                 A1 = dataConstants[(1 * nChannels + channel) * data_length + jj];

@@ -10,16 +10,6 @@ remove both. Last reviewed: 30 December 2026.
 Physics and accuracy
 --------------------
 
-**On a CPU, the heterodyned likelihood leaves out the last frequency bin.**
-The loop of ``hdynLikelihood`` in ``cutils/Likelihood.cu`` ends at ``data_length - 1`` in the CPU version. The constants of the
-bins are at the positions 1 to ``data_length - 1``, so the last bin is missing. The GPU version has it, and so has
-``NewHeterodynedLikelihood``. It does not matter if the data go on beyond the ringdown. If they end inside the
-signal, the log-likelihood gets a large offset and the information of that bin is lost. Measured with 1e6 and 5e5
-solar masses and 128 points: nothing for data to 50 mHz, an offset of -0.24 for 20 mHz, and of -2e4 for 10 mHz, where
-the bin has 2 per cent of the squared SNR (5 per cent for 3 mHz).
-*To settle it:* let the loop end at ``data_length``. This changes results, so the maintainer decides.
-*Open since December 2026.*
-
 **When is a template too loud at the end of the buffer?**
 ``HeterodynedLikelihood.get_ll`` rejects a template if the last frequency of the outer buffer still adds
 more than 0.001 to an inner product (``likelihood.py``). The number is a guess, and the largest sum that
