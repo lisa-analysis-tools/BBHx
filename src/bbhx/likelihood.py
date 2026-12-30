@@ -1073,10 +1073,7 @@ class NewHeterodynedLikelihood(BBHxParallelModule):
         Raises:
             AssertionError: Index arrays of the wrong length (or a non-``int32``
                 ``data_index``), or inconsistent sparse-bin bookkeeping.
-
-        Warning:
-            A sparse-bin index above ``length_f_het`` but below ``1e4`` triggers a
-            ``breakpoint()`` (debugger stop) left in the code.
+            ValueError: A sparse-bin index above ``length_f_het`` but below ``1e4``.
         """
 
         # TODO: need this?
@@ -1161,7 +1158,9 @@ class NewHeterodynedLikelihood(BBHxParallelModule):
         het_bin_ind = uni_special_bins - binary_ind * int(1e6)
 
         if np.any((het_bin_ind > self.length_f_het) & (het_bin_ind < int(1e4))):
-            breakpoint()
+            raise ValueError(
+                "Some data frequencies lie above the sparse frequencies of their binary."
+            )
 
         het_bin_ind[het_bin_ind > int(1e4)] = -1
         binary_ind[het_bin_ind == -1] = -1
