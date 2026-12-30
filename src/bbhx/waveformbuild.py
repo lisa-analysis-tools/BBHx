@@ -45,7 +45,13 @@ from .response.fastfdresponse import LISATDIResponse
 from .utils.transform import tSSBfromLframe, tLfromSSBframe
 from gpubackendtools.interpolate import CubicSplineInterpolant
 from .utils.constants import *
-# from .utils.citations import *
+from .utils.citations import (
+    katz_citations,
+    marsat_1,
+    marsat_2,
+    phenomd_citations,
+    phenomhm_citation,
+)
 from .utils.parallelbase import BBHxParallelModule
 
 class TemplateInterpFD(BBHxParallelModule):
@@ -111,12 +117,7 @@ class TemplateInterpFD(BBHxParallelModule):
 
     @property
     def citation(self):
-        """Citation strings for this class.
-
-        Warning:
-            Raises ``NameError``: ``katz_citations`` is no longer defined in this module (the
-            ``bbhx.utils.citations`` import is commented out).
-        """
+        """str: BibTeX entries of the papers behind this class."""
         return katz_citations
 
     def __call__(
@@ -404,13 +405,7 @@ class BBHWaveformFD(BBHxParallelModule):
 
     @property
     def citation(self):
-        """Citation strings for this class.
-
-        Warning:
-            Raises ``NameError``: the citation strings (``katz_citations``, ...) are no
-            longer defined in this module (the ``bbhx.utils.citations`` import is commented
-            out).
-        """
+        """str: BibTeX entries of the papers behind this class."""
         return (
             katz_citations + marsat_1 + marsat_2 + phenomhm_citation + phenomd_citations
         )
@@ -460,7 +455,7 @@ class BBHWaveformFD(BBHxParallelModule):
 
         Args:
             m1 (float or np.ndarray): Mass of body 1 in solar masses. When ``m1 < m2`` the
-                bodies (and spins) are swapped so that ``m1 >= m2`` (see Note).
+                bodies (and spins) are swapped so that ``m1 >= m2``, in copies.
             m2 (float or np.ndarray): Mass of body 2 in solar masses.
             chi1z (float or np.ndarray): Dimensionless aligned spin of body 1,
                 ``|chi1z| <= 1``.
@@ -537,10 +532,6 @@ class BBHWaveformFD(BBHxParallelModule):
                 ``length``; ``modes`` is not a list or holds an unavailable mode;
                 ``|chi| > 1``; the t(f) window search fails (``t_ref`` too close to 0 or
                 to the end of the orbit data).
-
-        Note:
-            ``m1``, ``m2``, ``chi1z``, ``chi2z`` passed as ``np.ndarray`` are modified in
-            place when bodies are swapped (``np.atleast_1d`` does not copy).
 
         Warning:
             ``lam`` / ``beta`` enter the transfer functions together with the spacecraft
@@ -906,8 +897,7 @@ class BBHWaveformFD(BBHxParallelModule):
             AssertionError: ``length`` missing, index arrays not ``int32`` numpy arrays, or
                 data / PSD sizes not multiples of ``3 * data_length`` covering the indices.
             ValueError: ``self.d_d`` is not set.
-            NameError: On a CPU backend (the CPU branch raises the undefined
-                ``NotImplementedErrors``).
+            NotImplementedError: On a CPU backend.
         """
 
         assert "length" in waveform_kwargs and waveform_kwargs["length"] is not None
@@ -1016,10 +1006,12 @@ class BBHWaveformFD(BBHxParallelModule):
             raise ValueError("Need to set d_d term for self.")
         
         if self.backend.uses_gpu:
-            # TODO: add get_cuda_device to gpubackendtools
             gpu = self.backend.xp.cuda.runtime.getDevice()
         else:
-            raise NotImplementedErrors
+            raise NotImplementedError(
+                "This likelihood needs a CUDA backend; the kernel has no CPU version. "
+                "Use bbhx.likelihood.Likelihood on the CPU."
+            )
         
         self.interp_like(
             d_h, 

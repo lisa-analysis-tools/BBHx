@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from ..utils.citations import katz_citations, marsat_1, marsat_2
 from ..utils.constants import *
 
 from lisatools.detector import EqualArmlengthOrbits, Orbits
@@ -192,12 +193,7 @@ class LISATDIResponse(BBHxParallelModule):
 
     @property
     def citation(self):
-        """Citation strings for this class.
-
-        Warning:
-            Raises ``NameError``: the citation strings (``katz_citations``, ...) are no
-            longer defined in this module (``bbhx.utils.citations`` was removed).
-        """
+        """str: BibTeX entries of the papers behind this class."""
         return katz_citations + marsat_1 + marsat_2
 
     def _sanity_check_modes(self, ells, mms):

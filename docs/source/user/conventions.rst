@@ -56,8 +56,8 @@ Mass ratio
 the mass ratio ``q = m2 / m1 <= 1``, with ``m1`` the heavier body. The stock LISA
 Analysis Tools MBH sampling basis uses the inverse ratio ``Q = m1 / m2 >= 1``
 (``lisatools.globalfit.stock.erebor.transforms.mT_Q``). If ``m1 < m2``,
-:class:`~bbhx.waveformbuild.BBHWaveformFD` swaps the two bodies and their spins.
-This swap happens in place on ``np.ndarray`` inputs.
+:class:`~bbhx.waveformbuild.BBHWaveformFD` swaps the two bodies and their spins. Your
+arrays stay as they are.
 
 Reference frequency, phase and time (frequency-domain waveforms)
 ******************************************************************

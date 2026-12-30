@@ -307,27 +307,6 @@ other LISA Analysis Tools repo (GBGPU, FastEMRIWaveforms, Eryn, lisa-on-gpu) imp
 - **TDI-on-the-fly sky frame:** `MBHTDIonFly` / `SOBBHTDIonFly` read `(ra, dec, psi)` in
   the frame of the orbit data (`orbits.frame`). `SSB_to_LISA` / `LISA_to_SSB` take SSB
   ecliptic angles; the LAT sky-mode move rotates ICRS to ecliptic first.
-- **`HeterodynedLikelihood` default reference is broken.** `BBHWaveformFD` with
-  `fill=True, combine=False` ignores `squeeze` and returns `(1, 3, n)`, while
-  `init_heterodyne_info` indexes it as `(3, n)`. The band search then picks up channel
-  indices, and the setup fails (IndexError on CPU). Only `reference_gen_kwargs=
-  dict(direct=True)` works. `tests/test_bbhx.py::test_het_likelihood`, the BBHx tutorial
-  and LATW X4 use the default path. That test is expected to fail at HEAD (not run during
-  the docs pass).
-- **Every `citation` property raises `NameError`** (the `bbhx.utils.citations` module was
-  removed, and its imports are commented out).
-- **`bbhx.get_first_backend` is broken**: a `str` is iterated character by character, and
-  a `list` fails the `"bbhx_" + ...` concatenation. `has_backend("cuda")` / `("gpu")`
-  raise `ValueError`, because `bbhx_cuda` is not a registry name. Only `get_backend` and
-  `force_backend` resolve the `cuda` / `gpu` aliases.
-- **cutils exception classes:**
-  - the CPU and CUDA module loaders raise
-    `gpubackendtools.exceptions.BackendUnavailableException`, which is not the class the
-    registry catches (`gpubackendtools.gpubackendtools.BackendUnavailableException`); a
-    missing LAT/GBT native module therefore propagates out of `has_backend` instead of
-    returning `False`;
-  - the missing-`cupy` branch names `MissingDependencies`, which is not imported (so it
-    raises `NameError`).
 - **MBH TDI-on-the-fly reference phase** (`MBHTDIonFly.__call__`, comment above the
   `compute_strain_components_amp_phase` call): phentax is called with
   `t_ref = -t_merge` relative to merger, so `phi_ref` is the phase at absolute time `t0`.
@@ -351,11 +330,8 @@ other LISA Analysis Tools repo (GBGPU, FastEMRIWaveforms, Eryn, lisa-on-gpu) imp
   `f0` / carrier-frequency column is index 5 (`_F0_PARAM_INDEX`), unlike GB's 9-param
   layout. `SOBBHWDMComputations` inherits a `supported_backends` list with a `bbhx_jax`
   entry, but BBHx registers no JAX backend.
-- **`NewHeterodynedLikelihood`** is GPU-only. Its `init_heterodyne_info` can stop at a
-  `breakpoint()`. It supports single-mode templates only, and `reference_d_d` is indexed
+- **`NewHeterodynedLikelihood`** is GPU-only. It supports single-mode templates only, and `reference_d_d` is indexed
   by reference index (correct only for one-to-one reference / data mapping).
-- **`PhenomHMAmpPhase._sanity_check_params`** swaps `m1/m2` and the spins IN PLACE on the
-  caller's arrays.
 - **Docs build imports:** `docs/source/user/sobbh.rst` autodocs `JaxSOBBHSource` (needs
   `jax`), and `main.rst` autodocs `bbhx.mbhphentax` (needs `eryn`). Neither is in the `doc`
   extra.

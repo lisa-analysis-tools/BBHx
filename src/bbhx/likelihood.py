@@ -30,6 +30,7 @@ the same call signature and output layout). Not used by the global-fit productio
 
 import numpy as np
 
+from .utils.citations import Cornish_Heterodyning, Rel_Bin_citation, katz_citations
 from .utils.constants import *
 from .utils.parallelbase import BBHxParallelModule
 
@@ -171,12 +172,7 @@ class Likelihood(BBHxParallelModule):
 
     @property
     def citation(self):
-        """Citation strings for this class.
-
-        Warning:
-            Raises ``NameError``: ``katz_citations`` is no longer defined in this module
-            (``bbhx.utils.citations`` was removed).
-        """
+        """str: BibTeX entries of the papers behind this class."""
         return katz_citations
 
     def get_ll(
@@ -311,9 +307,7 @@ class HeterodynedLikelihood(BBHxParallelModule):
     bins on each side of the reference band (clipped at the grid edges) are handled
     directly (no heterodyning) by :meth:`get_ll`; for a template whose ``Re <h|h>`` or
     ``Re <d|h>`` contribution from the outermost bin of that buffer exceeds ``0.001``, the
-    outer terms are set to ``-1e300``, which gives a log-likelihood of about ``-5e299``
-    without phase maximization but about ``+1.5e300`` with ``phase_maximize=True`` (the
-    absolute value of ``<d|h>`` flips the sign).
+    log-likelihood is set to about ``-5e299``, which rejects the template.
 
     This class has GPU capabilities.
 
@@ -488,12 +482,7 @@ class HeterodynedLikelihood(BBHxParallelModule):
 
     @property
     def citation(self):
-        """Citation strings for this class.
-
-        Warning:
-            Raises ``NameError``: the citation strings (``katz_citations``, ...) are no
-            longer defined in this module (``bbhx.utils.citations`` was removed).
-        """
+        """str: BibTeX entries of the papers behind this class."""
         return katz_citations + Cornish_Heterodyning + Rel_Bin_citation
 
     def init_heterodyne_info(
@@ -823,9 +812,10 @@ class HeterodynedLikelihood(BBHxParallelModule):
         
         fix = (tmp_outer_lower_edge_h_h.real > 0.001) | (tmp_outer_upper_edge_h_h.real > 0.001) | (tmp_outer_lower_edge_d_h.real > 0.001) | (tmp_outer_upper_edge_d_h.real > 0.001)
         if self.xp.any(fix):
-            # TODO: need to look at this further and relate to the buffer
-            self.outer_h_h[fix] = -1e300
-            self.outer_d_h[fix] = -1e300
+            # The template reaches beyond the buffer: reject it. The log-likelihood is
+            # -5e299, with and without phase maximization.
+            self.outer_h_h[fix] = 1e300
+            self.outer_d_h[fix] = 0.0
             
         self.total_h_h = self.hdyn_h_h + self.outer_h_h
         self.total_d_h = self.hdyn_d_h + self.outer_d_h
@@ -1014,12 +1004,7 @@ class NewHeterodynedLikelihood(BBHxParallelModule):
 
     @property
     def citation(self):
-        """Citation strings for this class.
-
-        Warning:
-            Raises ``NameError``: the citation strings (``katz_citations``, ...) are no
-            longer defined in this module (``bbhx.utils.citations`` was removed).
-        """
+        """str: BibTeX entries of the papers behind this class."""
         return katz_citations + Cornish_Heterodyning + Rel_Bin_citation
 
     @property

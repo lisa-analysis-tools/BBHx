@@ -31,6 +31,7 @@ frequencies come from the QNM tables of :mod:`bbhx.waveforms.ringdownphenomd`.
 import numpy as np
 from scipy.interpolate import CubicSpline
 
+from ..utils.citations import katz_citations, phenomd_citations, phenomhm_citation
 from ..utils.constants import *
 from ..waveforms.ringdownphenomd import *
 from ..utils.parallelbase import BBHxParallelModule
@@ -174,12 +175,7 @@ class PhenomHMAmpPhase(BBHxParallelModule):
 
     @property
     def citation(self):
-        """Citation strings for this class.
-
-        Warning:
-            Raises ``NameError``: the citation strings (``katz_citations``, ...) are no
-            longer defined in this module (``bbhx.utils.citations`` was removed).
-        """
+        """str: BibTeX entries of the papers behind this class."""
         return katz_citations + phenomhm_citation + phenomd_citations
 
     def _init_phenomd_fring_spline(self):
@@ -219,10 +215,10 @@ class PhenomHMAmpPhase(BBHxParallelModule):
         """Check the spins and order the bodies so that ``m1 >= m2``.
 
         Raises ``ValueError`` if any ``|chi1z|`` or ``|chi2z|`` exceeds 1. Where
-        ``m1 < m2`` the masses and spins are swapped IN PLACE on the given arrays.
+        ``m1 < m2`` the masses and spins are swapped, in copies of the given arrays.
 
         Returns:
-            tuple: ``(m1, m2, chi1z, chi2z)`` (the same array objects).
+            tuple: ``(m1, m2, chi1z, chi2z)`` (new arrays).
         """
         if np.any(np.abs(chi1z) > 1.0):
             raise ValueError(
@@ -234,7 +230,8 @@ class PhenomHMAmpPhase(BBHxParallelModule):
                 "chi2z array contains values with abs(chi2z) > 1.0 which is not allowed."
             )
 
-        # ensure m1 > m2
+        # ensure m1 > m2; leave the arrays of the caller alone
+        m1, m2, chi1z, chi2z = (x.copy() for x in (m1, m2, chi1z, chi2z))
         switch = m1 < m2
 
         m1_temp = m2[switch]
@@ -355,7 +352,7 @@ class PhenomHMAmpPhase(BBHxParallelModule):
 
         Args:
             m1 (float or np.ndarray): Mass of body 1 in solar masses. Bodies (and spins) are
-                swapped in place where ``m1 < m2`` (see :meth:`_sanity_check_params`).
+                swapped where ``m1 < m2`` (see :meth:`_sanity_check_params`).
             m2 (float or np.ndarray): Mass of body 2 in solar masses.
             chi1z (float or np.ndarray): Dimensionless aligned spin of body 1,
                 ``|chi1z| <= 1``.
