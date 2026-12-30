@@ -56,10 +56,7 @@ class MBHTDIonFly(BBHxParallelModule):
     domain, optionally upsampled onto a user-provided time array.
 
     Note:
-        ``phentax`` is not published on PyPI. Install it alongside
-        ``bbhx`` with the ``phentax`` extra
-        (``pip install 'bbhx[phentax]'``) or directly via
-        ``pip install git+https://github.com/asantini29/phentax.git``.
+        Install ``phentax`` with ``pip install 'bbhx[phentax]'``.
 
     Args:
         wave_gen (object): Time-domain mode generator. Must expose
