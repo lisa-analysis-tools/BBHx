@@ -161,6 +161,71 @@ class WaveformTest(unittest.TestCase):
         self.assertTrue(np.all(~np.isnan(response.phase)))
         self.assertTrue(np.all(~np.isnan(response.tf)))
 
+    def _run_response(self, response, phenomhm):
+        """Transfer functions of ``response`` for the last run of ``phenomhm``."""
+        response(
+            phenomhm.freqs.copy(),
+            np.pi / 4,
+            np.pi / 6,
+            np.pi / 5,
+            np.pi / 7,
+            0.0,
+            phenomhm.freqs_shaped.shape[-1],
+            phase=phenomhm.phase.copy(),
+            tf=phenomhm.tf.copy(),
+            modes=phenomhm.modes,
+        )
+        return xp.asarray(
+            [response.transferL1, response.transferL2, response.transferL3]
+        )
+
+    def _phenomhm(self):
+        phenomhm = PhenomHMAmpPhase(force_backend=force_backend, run_phenomd=False)
+        phenomhm(
+            1e6, 5e5, 0.2, 0.4, 18e3 * PC_SI * 1e6, 0.0, 0.0, 0.8 * YRSID_SI, 1024
+        )
+        return phenomhm
+
+    def test_tdi2_factor(self):
+        # with equal arms, TDI 2 is TDI 1 times the same factor in every channel
+        phenomhm = self._phenomhm()
+        orbits = EqualArmlengthOrbits(force_backend=force_backend)
+        x = np.pi * phenomhm.freqs_shaped * orbits.armlength / C_SI
+        factor = -2.0j * xp.sin(4.0 * x) * xp.exp(4.0j * x)
+
+        for TDItag in ["AET", "XYZ"]:
+            tdi1, tdi2 = [
+                self._run_response(
+                    LISATDIResponse(
+                        TDItag=TDItag,
+                        tdi2=use_tdi2,
+                        orbits=orbits,
+                        force_backend=force_backend,
+                    ),
+                    phenomhm,
+                )
+                for use_tdi2 in [False, True]
+            ]
+            error = xp.abs(tdi2 - factor * tdi1).max() / xp.abs(tdi2).max()
+            self.assertLess(float(error), 1e-10)
+
+    def test_response_uses_its_current_orbits(self):
+        phenomhm = self._phenomhm()
+        short, long = [
+            EqualArmlengthOrbits(armlength=armlength, force_backend=force_backend)
+            for armlength in [2.0e9, 2.5e9]
+        ]
+        response = LISATDIResponse(orbits=long, force_backend=force_backend)
+        before = self._run_response(response, phenomhm)
+
+        response.orbits = short
+        after = self._run_response(response, phenomhm)
+        expected = self._run_response(
+            LISATDIResponse(orbits=short, force_backend=force_backend), phenomhm
+        )
+        self.assertTrue(bool(xp.all(after == expected)))
+        self.assertFalse(bool(xp.all(after == before)))
+
     def test_direct_likelihood(self):
         orbits = EqualArmlengthOrbits(force_backend=force_backend)
         orbits.configure(linear_interp_setup=True)

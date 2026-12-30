@@ -101,9 +101,6 @@ class LISATDIResponse(BBHxParallelModule):
 
         self.orbits = orbits
 
-        self.cpp_response = self.backend.pyFastLISAResponse()
-        self.cpp_response.add_orbit_information(*self.check_add_orbit_args(*self.orbits.pycppdetector_args))
-
     def check_add_orbit_args(self, *args):
         """Check orbit arguments for adherence to cpp Orbits class.
         
@@ -133,16 +130,6 @@ class LISATDIResponse(BBHxParallelModule):
         
         return args
     
-    @property
-    def cpp_response(self):
-        if self._cpp_response is None:
-            raise ValueError("Must add cpp_response and add orbit information.")
-        return self._cpp_response
-
-    @cpp_response.setter
-    def cpp_response(self, cpp_response):
-        self._cpp_response = cpp_response
-
     @classmethod
     def supported_backends(cls) -> list:
         return ["bbhx_" + _tmp for _tmp in cls.GPU_RECOMMENDED()]
@@ -150,7 +137,13 @@ class LISATDIResponse(BBHxParallelModule):
     @property
     def response_gen(self):
         """C function on GPU/CPU"""
-        return self.cpp_response.LISA_response_wrap
+        # The C++ object only stores pointers to the orbit arrays. Building it here
+        # means that it always uses the arrays that self.orbits holds now.
+        cpp_response = self.backend.pyFastLISAResponse()
+        cpp_response.add_orbit_information(
+            *self.check_add_orbit_args(*self.orbits.pycppdetector_args)
+        )
+        return cpp_response.LISA_response_wrap
 
     @property
     def xp(self):

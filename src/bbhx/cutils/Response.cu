@@ -210,17 +210,15 @@ d_transferL_holder d_TDICombinationFD(d_Gslr_holder Gslr, double f, int TDItag, 
     {
         // # First-generation TDI XYZ
         // # With x=pifL, factor scaled out: 2I*sin2x*e2ix
-        if (rescaled == 1)
-            factor = 1.;
-        else
-            factor = 2. * I * sin(2. * x) * z;
+        if (rescaled == 1){factor = 1.;}
+        else{factor = 2. * I * sin(2. * x) * z;}
+
         Xraw = Gslr.G21 + z * Gslr.G12 - Gslr.G31 - z * Gslr.G13;
         Yraw = Gslr.G32 + z * Gslr.G23 - Gslr.G12 - z * Gslr.G21;
         Zraw = Gslr.G13 + z * Gslr.G31 - Gslr.G23 - z * Gslr.G32;
         transferL.transferL1 = factor * Xraw;
         transferL.transferL2 = factor * Yraw;
         transferL.transferL3 = factor * Zraw;
-        return transferL;
     }
 
     else
@@ -244,20 +242,25 @@ d_transferL_holder d_TDICombinationFD(d_Gslr_holder Gslr, double f, int TDItag, 
         Eraw = 0.5 * INVSQRT3 * ((1. - z) * (Gslr.G13 - Gslr.G31) + (2. + z) * (Gslr.G12 - Gslr.G32) + (1. + 2. * z) * (Gslr.G21 - Gslr.G23));
         Traw = INVSQRT6 * (Gslr.G21 - Gslr.G12 + Gslr.G32 - Gslr.G23 + Gslr.G13 - Gslr.G31);
 
-        if (tdi2)
-        {
-            tdi2_factor = (-2. * I * sin(4. * x) * gcmplx::exp(I * 4. * x));
-        }
-        else
-        {
-            tdi2_factor = 1.0;
-        }
-
-        transferL.transferL1 = tdi2_factor * factor_convention * factorAE * Araw;
-        transferL.transferL2 = tdi2_factor * factor_convention * factorAE * Eraw;
-        transferL.transferL3 = tdi2_factor * factor_convention * factorT * Traw;
-        return transferL;
+        transferL.transferL1 = factor_convention * factorAE * Araw;
+        transferL.transferL2 = factor_convention * factorAE * Eraw;
+        transferL.transferL3 = factor_convention * factorT * Traw;
     }
+
+    if (tdi2)
+    {
+        tdi2_factor = (-2. * I * sin(4. * x) * gcmplx::exp(I * 4. * x));
+    }
+    else
+    {
+        tdi2_factor = 1.0;
+    }
+
+    transferL.transferL1 *= tdi2_factor;
+    transferL.transferL2 *= tdi2_factor;
+    transferL.transferL3 *= tdi2_factor;
+
+    return transferL;
 }
 
 CUDA_CALLABLE_MEMBER
@@ -666,6 +669,18 @@ void response(
         responseCore(phases, response_out, ells, mms, tf, freqs, phi_ref[binNum], inc[binNum], lam[binNum], beta[binNum], psi[binNum], length, numModes, binNum, numBinAll,
                      TDItag, rescaled, tdi2, order_fresnel_stencil, orbits);
     }
+}
+
+void FastLISAResponse::add_orbit_information(double dt_, int N_, double *n_arr_, double *L_arr_, double *x_arr_, int *links_, int *sc_r_, int *sc_e_, double armlength_)
+{
+    dealloc();
+    orbits = new Orbits(dt_, N_, n_arr_, L_arr_, x_arr_, links_, sc_r_, sc_e_, armlength_);
+}
+
+void FastLISAResponse::dealloc()
+{
+    delete orbits;
+    orbits = NULL;
 }
 
 void FastLISAResponse::LISA_response(
