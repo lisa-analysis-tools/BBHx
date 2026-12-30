@@ -54,6 +54,26 @@ else()
   set(BACKEND_BASE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 endif()
 
+# check_undefined_symbols
+# -----------------------
+#
+# Checks a module right after it is linked, so that a missing symbol stops the build and not the
+# first import. Linux only: the macOS linker already refuses such a module.
+#
+# Usage example: check_undefined_symbols(bbhx_cpu_cbbhx)
+find_program(BBHX_LDD ldd)
+function(check_undefined_symbols target_name)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING AND BBHX_LDD)
+    add_custom_command(
+      TARGET ${target_name}
+      POST_BUILD
+      COMMAND ${CMAKE_COMMAND} "-DLDD=${BBHX_LDD}" "-DMODULE=$<TARGET_FILE:${target_name}>" -P
+              "${CMAKE_CURRENT_SOURCE_DIR}/check_undefined_symbols.cmake"
+      COMMENT "Check ${target_name} for undefined symbols"
+      VERBATIM)
+  endif()
+endfunction()
+
 # apply_cpu_backend_common_options
 # --------------------------------
 #
@@ -305,6 +325,7 @@ if(BBHX_WITH_CPU)
   )
   target_link_libraries(bbhx_cpu_cbbhx LINK_PUBLIC ${GBT_LAPACKE_LIBS}
                         ${GBT_LAPACKE_EXTRA_LIBS})
+  check_undefined_symbols(bbhx_cpu_cbbhx)
   target_sources(bbhx_cpu_cbbhx PUBLIC FILE_SET HEADERS FILES
                                        binding_bbhx.hpp
                                        PhenomHMWaveform.hh
@@ -341,6 +362,7 @@ if(BBHX_WITH_GPU)
   # NB: cuda_complex.hpp + Interpolate.hh + InterpolateDevice.hh deliberately
   # omitted from local sources -- resolved via ${GBT_CUTILS}
   # (GPUBackendTools owns the canonical copies).
+  check_undefined_symbols(bbhx_gpu_cbbhx)
   target_sources(bbhx_gpu_cbbhx PUBLIC FILE_SET HEADERS FILES
                                        binding_bbhx.hpp
                                        PhenomHMWaveform.hh
