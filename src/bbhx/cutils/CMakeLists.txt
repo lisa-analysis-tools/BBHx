@@ -17,8 +17,8 @@ get_target_property(BBHX_WITH_GPU bbhx WITH_GPU)
 # Mirrors how GBGPU/src/gbgpu/cutils/CMakeLists.txt does it.
 execute_process(
   COMMAND "${Python_EXECUTABLE}" -c "if True:
-    import gpubackendtools
-    print(gpubackendtools.__file__.split('__init__.py')[0] + 'cutils')"
+    import importlib.util, os
+    print(os.path.join(os.path.dirname(importlib.util.find_spec('gpubackendtools').origin), 'cutils'))"
   OUTPUT_VARIABLE GBT_CUTILS
   OUTPUT_STRIP_TRAILING_WHITESPACE)
 
@@ -39,10 +39,11 @@ include(${GBT_CMAKE_TOOLS})
 # Locate the LISAanalysistools cutils directory so we can copy Detector.cu /
 # Detector.hpp / global.hpp from the installed package (modern version) rather
 # than downloading them from GitHub main.
+# (found without importing it, which would need everything that the package needs)
 execute_process(
   COMMAND "${Python_EXECUTABLE}" -c "if True:
-    import lisatools
-    print(lisatools.__file__.split('__init__.py')[0] + 'cutils')"
+    import importlib.util, os
+    print(os.path.join(os.path.dirname(importlib.util.find_spec('lisatools').origin), 'cutils'))"
   OUTPUT_VARIABLE LISATOOLS_CUTILS
   OUTPUT_STRIP_TRAILING_WHITESPACE)
 
