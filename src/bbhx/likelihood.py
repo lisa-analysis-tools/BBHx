@@ -334,7 +334,7 @@ class HeterodynedLikelihood(BBHxParallelModule):
             ``**waveform_kwargs`` setup in the ``self.get_ll`` method. However,
             if you include in this adjustment ``direct``, ``compress``, or ``squeeze``
             will still automatically be overwritten. The dict is modified in place.
-            Default ``{}``.
+            Default ``None``.
         reference_gen_kwargs (dict, optional): Keywords arguments for generating the
             reference template with ``template_gen``. It will automatically add/change
             ``fill``, ``compress``, and ``squeeze`` keyword arguments to ``True``.
@@ -342,7 +342,7 @@ class HeterodynedLikelihood(BBHxParallelModule):
             If ``length`` keyword argument is given and ``direct=False``, the
             waveform will be interpolated. If ``length`` and ``direct`` are not given,
             it will interpolate the signal with ``length=8096``. The dict is modified in
-            place. Default ``{}``. See the Warning on the interpolated reference.
+            place. Default ``None``. See the Warning on the interpolated reference.
         sens_mat (SensitivityMatrix, optional): LISA Analysis Tools
             :class:`~lisatools.sensitivity.SensitivityMatrix` with a 1D (uncorrelated)
             channel layout, whose entries ``[0]``, ``[1]``, ``[2]`` are the PSDs of the three
@@ -412,8 +412,8 @@ class HeterodynedLikelihood(BBHxParallelModule):
         data_channels,
         reference_template_params,
         length_f_het,
-        template_gen_kwargs={},
-        reference_gen_kwargs={},
+        template_gen_kwargs=None,
+        reference_gen_kwargs=None,
         sens_mat=None,
         outer_buffer=1024,
         force_backend=None,
@@ -488,8 +488,8 @@ class HeterodynedLikelihood(BBHxParallelModule):
     def init_heterodyne_info(
         self,
         reference_template_params,
-        template_gen_kwargs={},
-        reference_gen_kwargs={},
+        template_gen_kwargs=None,
+        reference_gen_kwargs=None,
     ):
         """Prepare all information for Heterodyning.
 
@@ -512,7 +512,7 @@ class HeterodynedLikelihood(BBHxParallelModule):
                 ``**waveform_kwargs`` setup in the ``self.get_ll`` method. However,
                 if you include in this adjustment ``direct``, ``compress``, or ``squeeze``
                 will still automatically be overwritten. Modified in place and stored as
-                ``self.template_gen_kwargs``. Default ``{}``.
+                ``self.template_gen_kwargs``. Default ``None``.
             reference_gen_kwargs (dict, optional): Keywords arguments for generating the
                 reference template with ``template_gen``. It will automatically add/change
                 ``fill``, ``compress``, and ``squeeze`` keyword arguments to ``True``.
@@ -520,13 +520,16 @@ class HeterodynedLikelihood(BBHxParallelModule):
                 If ``length`` keyword argument is given and ``direct=False``, the
                 waveform will be interpolated. If ``length`` and ``direct`` are not given,
                 it will interpolate the signal with ``length=8096``. Modified in place.
-                Default ``{}``.
+                Default ``None``.
 
         Raises:
             AssertionError: The reference band holds no more than ``length_f_het`` data
                 frequencies, or it starts at data index 1 / ends at index ``n - 2``
                 (degenerate outer buffer).
         """
+
+        template_gen_kwargs = {} if template_gen_kwargs is None else template_gen_kwargs
+        reference_gen_kwargs = {} if reference_gen_kwargs is None else reference_gen_kwargs
 
         # add the necessary kwargs for the initial template generation process.
         template_gen_kwargs["squeeze"] = True
@@ -916,13 +919,13 @@ class NewHeterodynedLikelihood(BBHxParallelModule):
             (cast to ``int32``). Default ``None`` means all 0.
         template_gen_kwargs (dict, optional): Keyword arguments for the sparse templates;
             ``direct=True``, ``compress=True`` and ``squeeze=False`` are forced. Modified
-            in place. Default ``{}``.
+            in place. Default ``None``.
         reference_gen_kwargs (dict, optional): Keyword arguments for the dense references;
             ``fill=True``, ``compress=True`` and ``squeeze=False`` are forced, and
             ``direct`` becomes ``False`` (with ``length`` defaulting to ``8096``) unless
-            ``direct=True`` is given. Modified in place. Default ``{}``.
-        noise_kwargs_AE (dict, optional): Accepted and ignored. Default ``{}``.
-        noise_kwargs_T (dict, optional): Accepted and ignored. Default ``{}``.
+            ``direct=True`` is given. Modified in place. Default ``None``.
+        noise_kwargs_AE (dict, optional): Accepted and ignored. Default ``None``.
+        noise_kwargs_T (dict, optional): Accepted and ignored. Default ``None``.
         force_backend (str, optional): Backend name; must resolve to a CUDA backend
             (``"cuda13x"``, ``"cuda"``, ...), see
             :class:`~bbhx.utils.parallelbase.BBHxParallelModule`. Must be given: this
@@ -972,10 +975,10 @@ class NewHeterodynedLikelihood(BBHxParallelModule):
         length_f_het,
         data_index=None, 
         noise_index=None,
-        template_gen_kwargs={},
-        reference_gen_kwargs={},
-        noise_kwargs_AE={},
-        noise_kwargs_T={},
+        template_gen_kwargs=None,
+        reference_gen_kwargs=None,
+        noise_kwargs_AE=None,
+        noise_kwargs_T=None,
         force_backend=None,
     ):
 
@@ -1021,8 +1024,8 @@ class NewHeterodynedLikelihood(BBHxParallelModule):
     def init_heterodyne_info(
         self,
         reference_template_params,
-        template_gen_kwargs={},
-        reference_gen_kwargs={},
+        template_gen_kwargs=None,
+        reference_gen_kwargs=None,
         data_index=None, 
         noise_index=None,
     ):
@@ -1040,12 +1043,12 @@ class NewHeterodynedLikelihood(BBHxParallelModule):
             template_gen_kwargs (dict, optional): Keyword arguments for the sparse
                 templates; ``squeeze=False``, ``compress=True`` and ``direct=True`` are
                 forced. Modified in place and stored as ``self.template_gen_kwargs``.
-                Default ``{}``.
+                Default ``None``.
             reference_gen_kwargs (dict, optional): Keyword arguments for the dense
                 references; ``squeeze=False``, ``compress=True`` and ``fill=True`` are
                 forced; ``direct`` becomes ``False`` (with ``length`` defaulting to
                 ``8096``) unless ``direct=True`` is given. Modified in place. Default
-                ``{}``.
+                ``None``.
             data_index (xp.ndarray, optional): ``int32`` data set of each reference.
                 Default ``None`` means all 0.
             noise_index (xp.ndarray, optional): PSD set of each reference (cast to
@@ -1058,6 +1061,9 @@ class NewHeterodynedLikelihood(BBHxParallelModule):
         """
 
         reference_template_params = np.atleast_2d(reference_template_params)
+        template_gen_kwargs = {} if template_gen_kwargs is None else template_gen_kwargs
+        reference_gen_kwargs = {} if reference_gen_kwargs is None else reference_gen_kwargs
+
         # add the necessary kwargs for the initial template generation process.
         template_gen_kwargs["squeeze"] = False
         template_gen_kwargs["compress"] = True

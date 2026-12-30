@@ -54,6 +54,11 @@ is, as on GitHub.
 - `mbh_sky_mode_transform` gives the modes of each binary in the right rows when it gets several
   binaries at once.
 - The `citation` of each class works again. It raised a `NameError`.
+- Heterodyned likelihoods no longer share their default keyword arguments. A change to
+  `template_gen_kwargs` of one object changed the others. This correction is in 1.2.6 as well.
+  (#18, reported by `mj-will`)
+- `BBHWaveformFD` says clearly that `t_obs_start` and `t_obs_end` cannot be CuPy arrays. Also in
+  1.2.6. (#26, reported by `NataliaKor`)
 - `HeterodynedLikelihood` works with its default reference, and with `phase_maximize=True` a template
   outside the buffer is rejected.
 - Errors of cuBLAS on a GPU raise in Python. They ended the program with the exit code of a success.

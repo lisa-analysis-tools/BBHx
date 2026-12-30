@@ -308,13 +308,13 @@ class BBHWaveformFD(BBHxParallelModule):
     Args:
         amp_phase_kwargs (dict, optional): Keyword arguments for
             :class:`PhenomHMAmpPhase <bbhx.waveforms.phenomhm.PhenomHMAmpPhase>`
-            (``run_phenomd``, ``mf_min``, ``mf_max``, ``initial_t_val``). Default ``{}``.
+            (``run_phenomd``, ``mf_min``, ``mf_max``, ``initial_t_val``). Default ``None``.
         response_kwargs (dict, optional): Keyword arguments for
             :class:`LISATDIResponse <bbhx.response.fastfdresponse.LISATDIResponse>`
             (``TDItag``, ``orbits``, ``rescaled``, ``tdi2``, ``order_fresnel_stencil``).
-            Default ``{}`` (AET, TDI 1, the response's default orbits).
+            Default ``None`` (AET, TDI 1, the response's default orbits).
         interp_kwargs (dict, optional): Keyword arguments for :class:`TemplateInterpFD`,
-            which takes none besides ``force_backend``. Default ``{}``.
+            which takes none besides ``force_backend``. Default ``None``.
         force_backend (str, optional): Backend name (``"cpu"``, ``"cuda12x"``, ``"cuda"``,
             ``"gpu"``, ...), see :class:`~bbhx.utils.parallelbase.BBHxParallelModule`.
             Default ``None`` picks the first available of ``cuda13x``, ``cuda12x``,
@@ -363,22 +363,22 @@ class BBHWaveformFD(BBHxParallelModule):
 
     def __init__(
         self,
-        amp_phase_kwargs={},
-        response_kwargs={},
-        interp_kwargs={},
+        amp_phase_kwargs=None,
+        response_kwargs=None,
+        interp_kwargs=None,
         force_backend=None,
     ):
         super().__init__(force_backend=force_backend)
         self.force_backend = force_backend
         # initialize waveform and response funtions
-        self.amp_phase_gen = PhenomHMAmpPhase(**amp_phase_kwargs, force_backend=force_backend)
-        self.response_gen = LISATDIResponse(**response_kwargs, force_backend=force_backend)
+        self.amp_phase_gen = PhenomHMAmpPhase(**(amp_phase_kwargs or {}), force_backend=force_backend)
+        self.response_gen = LISATDIResponse(**(response_kwargs or {}), force_backend=force_backend)
 
         self.num_interp_params = 9
 
         # setup the final interpolant
         self.interp_like = self.backend.speciallike
-        self.interp_response = TemplateInterpFD(**interp_kwargs, force_backend=force_backend)
+        self.interp_response = TemplateInterpFD(**(interp_kwargs or {}), force_backend=force_backend)
 
     @property
     def xp(self) -> object:
@@ -521,8 +521,9 @@ class BBHWaveformFD(BBHxParallelModule):
             - ``return_splines=True``: the spline object.
 
         Raises:
-            ValueError: Neither ``freqs`` nor ``length`` is given; ``direct=False`` without
-                ``length``; ``modes`` is not a list or holds an unavailable mode;
+            ValueError: ``t_obs_start`` or ``t_obs_end`` is a CuPy array; neither ``freqs`` nor
+                ``length`` is given; ``direct=False`` without ``length``; ``modes`` is not a list or
+                holds an unavailable mode;
                 ``|chi| > 1``; the t(f) window search fails (``t_ref`` too close to 0 or
                 to the end of the orbit data).
 
@@ -532,6 +533,10 @@ class BBHWaveformFD(BBHxParallelModule):
             ``frame`` label, and not for Mojito ``L1Orbits`` loaded with ``frame="icrs"``. The
             conversion of ``t_obs_start`` and ``t_obs_end`` expects the ecliptic.
         """
+
+        for name, value in (("t_obs_start", t_obs_start), ("t_obs_end", t_obs_end)):
+            if self.backend.uses_gpu and isinstance(value, self.xp.ndarray):
+                raise ValueError(f"{name} has to be a float or a NumPy array, also on a GPU. It is a CuPy array.")
 
         # make sure everything is at least a 1D array
         m1 = np.atleast_1d(m1)
