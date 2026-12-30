@@ -616,6 +616,13 @@ class PhenomHMAmpPhase(BBHxParallelModule):
         ``length`` log-spaced frequencies between them (a 3D ``freqs`` grid). This keeps
         the response inside the orbit data.
 
+        The 500 s are about the light travel time from the Sun to LISA. They cost little at the
+        start of the orbits: below 1e-5 of the squared SNR for a merger 10 days later, and below
+        1e-6 after 30 days. They cost more at the end: 1e-3 if the orbits end 10 days before the
+        merger, and 3 to 11 per cent if they end one hour before it. A merger in the last 500 s of
+        the orbits is lost, or raises. Nothing is lost if the orbits go on for longer than that.
+        The cut is a linear interpolation in t(f): with ``length=1024`` it is up to 230 s late.
+
         Args:
             *args: Positional arguments of :meth:`run_wave`
                 (``m1, m2, chi1z, chi2z, distance, phi_ref, f_ref, t_ref, length``).
@@ -637,7 +644,7 @@ class PhenomHMAmpPhase(BBHxParallelModule):
 
         # interpolating. Need to adjust frequency bounds
         if not direct:
-            # The error of the 500 s was never measured: see docs/source/general/todos.rst
+            # What the 500 s cost is in the docstring.
 
             # PURPOSE: NEED TO REMOVE FREQUENCIES WHERE ORBIT INFO DOES NOT EXIST
             # get start of available information

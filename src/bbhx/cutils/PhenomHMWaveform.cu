@@ -2819,7 +2819,7 @@ void IMRPhenomHMCore(
 
     /* Compute the amplitude pre-factor */
     // amp0 is passed into this function as a pointer.This is for compatibility with GPU.
-    amp0 = PhenomUtilsFDamp0(Mtot, distance); // units: see docs/source/general/todos.rst
+    amp0 = PhenomUtilsFDamp0(Mtot, distance); // as in LAL: tests/test_phenomhm_amplitude.py
     double M_tot_sec = (pHM->m1 + pHM->m2) * MTSUN_SI;
 
     if (run_phenomd)
