@@ -66,24 +66,6 @@ spins, so this should not happen.
 Code
 ----
 
-**Merge** ``bbhx.mbhphentax`` **with the merger waveforms of lisatools.**
-The module stays for now. It offers two ways from phentax to the TDI channels without a global fit: *direct*
-(the two polarisations on a uniform grid, then the response) and *on the fly* (amplitude and phase of each
-mode on a coarse grid, and the response on their splines). lisatools has both as well: ``sources.bbh`` has the
-direct one, which its fits use, and ``globalfit/stock/erebor/wrappers.py`` has a newer copy of the builder and
-of the adapter for the other. For one merger (1.2e6 and 8e5 solar masses, four days) the on-the-fly signal
-agrees with the direct one of lisatools to a mismatch of 1e-10. The direct one of this module assumes a time
-grid that phentax 0.1.1 no longer returns, and raises an error there.
-*Proposal:* one entry in ``lisatools.sources.bbh`` with the response as an option (``"direct"`` or
-``"on_the_fly"``), one order of the parameters, any output domain, batches and GPU arrays, usable without a
-global fit. The builders and adapters move there from ``globalfit``. This module then keeps its names and
-forwards them, with a deprecation warning, and ``MBHTDIonFly`` stays in BBHx.
-*To settle it:* agree with the maintainers of ``l2d-dev``, whose own merger block already uses the class of
-lisatools. A few older settings files still import this module, on both branches. A test compares both
-responses first. The order of the parameters in ``make_mbh_tdionfly_transform_container`` is not the one that
-``MBHTDIonFlyWaveWrap`` expects; that ends with the merge.
-*Open since July 2026.*
-
 **The signal heterodyne for stellar-mass binaries on a GPU.**
 The kernels ``sobbh_signal_het_*`` have a GPU version that was never run, and no class of the package
 uses them (``cutils/sobbh_tdi_on_the_fly.cu``).

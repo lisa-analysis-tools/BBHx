@@ -121,28 +121,5 @@ class CupyTimesTest(unittest.TestCase):
                 BBHWaveformFD.__call__(gen, *np.ones(12), **{name: np.ones(1)})
 
 
-class PhentaxGridTest(unittest.TestCase):
-    """``mbhphentax``: a time grid that does not begin where it was asked to is an error."""
-
-    def _signal(self, first):
-        from bbhx.mbhphentax import IMRPhenomTHMWaveform
-
-        n, dt, merger = 100, 10.0, 800.0
-        gen = object.__new__(IMRPhenomTHMWaveform)     # without phentax
-        times = first - merger + dt * np.arange(n)
-        ones = np.ones((1, n))
-        gen.Tobs, gen.dt, gen._N, gen.pad_zeros = n * dt, dt, n, True
-        gen._phentax = mock.Mock()
-        gen._phentax.compute_polarizations.return_value = (times[None], ones > 0, ones, 2 * ones)
-        return gen(1e6, 5e5, 0.0, 0.0, 10.0, 0.0, 1.0, 0.0, 1.0, 1.0, merger)
-
-    def test_the_grid_that_was_asked_for(self):
-        np.testing.assert_array_equal(self._signal(first=0.0), np.full(100, 1 + 2j))
-
-    def test_a_grid_that_begins_elsewhere(self):
-        with self.assertRaisesRegex(RuntimeError, "4.0 s away.*PhenomTHMTDIWaveform"):
-            self._signal(first=4.0)
-
-
 if __name__ == "__main__":
     unittest.main()

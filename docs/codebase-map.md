@@ -48,7 +48,6 @@ lookup (`SOBBHLookupRouter`).
 | `src/bbhx/response/fastfdresponse.py` | `LISATDIResponse`: fast FD LISA response (Marsat/Baghi), reads spacecraft positions from a `lisatools.detector.Orbits`. |
 | `src/bbhx/likelihood.py` | `Likelihood` (direct), `HeterodynedLikelihood`, `NewHeterodynedLikelihood` (GPU-only multi-reference), `searchsorted2d_vec`. |
 | `src/bbhx/mbhtdionfly.py` | `MBHTDIonFly`: time-domain MBH TDI on the fly (phentax amp/phase + `lisatools.response.tdionfly.TDTDIonTheFly`). |
-| `src/bbhx/mbhphentax.py` | Legacy phentax adapters (`IMRPhenomTHMWaveform`, `MBHWaveWrap`, `MBHTDIonFlyWaveWrap`, builders, transform containers), moved here from LAT settings files on 2026-07-01. The only importer is LAT `global_fit_input/mbh_phentax_only_global_fit_settings.py`, and LAT's stock recipes use their own copies in `stock/erebor/wrappers.py`. |
 | `src/bbhx/sobbhtdionfly.py` | `SOBBHTDIonFly`: time-domain SOBBH TDI on the fly (PN amp/phase from `lisatools.sources.sobbh.waveform.SOBBHWaveform`). |
 | `src/bbhx/sobbhcomps.py` | `SOBBHWDMComputations`: thin routing subclass of `lisatools.chunked_het.WDMComputationsBase` for the SOBBH chunked-heterodyne likelihood. |
 | `src/bbhx/jax/sources/sobbh.py` | `JaxSOBBHSource`: JAX PN amp/phase/frequency source; loads a `sobbhtaylert3.py` prototype at first use (not in BBHx; `$SOBBH_TAYLOR_T3_PATH`, LAT keeps `scripts/sobbh/sobbhtaylert3.py`). |
@@ -60,7 +59,7 @@ lookup (`SOBBHLookupRouter`).
 | `src/bbhx/cutils/binding_bbhx.{hpp,cxx}` | The `cbbhx` nanobind module (`NB_MODULE(cbbhx, m)`): `BBHxComputationWrap` (MBH bound methods) + `SOBBHTDIonTheFlyWrap` + `SOBBHComputationGroupWrap` (+ `SOBBHTDIonTheFly`). |
 | `tests/` | `test_bbhx.py` (full FD waveform, PhenomHM, FD response, direct and heterodyned likelihood), `test_mbhtdionfly.py` (construction + optional phentax waveform test), `test_frame_transform.py` (SSB <-> LISA frame maps, sky-mode tiling), `test_lisaconstants_values.py` (header and Python constants vs `lisaconstants`). |
 | `examples/` | `bbhx_tutorial.ipynb`, `sobbh_tutorial.ipynb`, `mbh_tdionfly_tutorial.ipynb` (copied into `docs/source/` by `conf.py` at build time). |
-| `docs/source/user/` | Sphinx pages: `main.rst` (`BBHWaveformFD`, `MBHTDIonFly`, `mbhphentax`), `conventions.rst` (units, frames, mass ratio, reference phase/time), `waveforms.rst`, `response.rst`, `like.rst`, `sobbh.rst` (`SOBBHTDIonFly`, `SOBBHWDMComputations`, `JaxSOBBHSource`), `utils.rst` (interpolation, `utils.transform`, legacy `utils.utility`), `constants.rst`, `backends.rst` (`get_backend` etc., `BBHxParallelModule`, `cutils`, exceptions). |
+| `docs/source/user/` | Sphinx pages: `main.rst` (`BBHWaveformFD`, `MBHTDIonFly`), `conventions.rst` (units, frames, mass ratio, reference phase/time), `waveforms.rst`, `response.rst`, `like.rst`, `sobbh.rst` (`SOBBHTDIonFly`, `SOBBHWDMComputations`, `JaxSOBBHSource`), `utils.rst` (interpolation, `utils.transform`, legacy `utils.utility`), `constants.rst`, `backends.rst` (`get_backend` etc., `BBHxParallelModule`, `cutils`, exceptions). |
 
 ## 3. Core abstractions
 
@@ -94,9 +93,7 @@ lisatools.response.tdionfly.TDTDIonTheFly  (LAT-owned, generic on-the-fly respon
 
 These are pure-Python classes (no native code of their own). Each composes an amp/phase
 mode generator with LAT's generic on-the-fly TDI response. The sky angles are read in the
-frame of the orbit data. `mbhphentax.py` layers response-wrapper / domain-adapter classes
-and sampling <-> waveform `TransformContainer`s on top. These are legacy: the LAT stock
-recipes use their own copies.
+frame of the orbit data.
 
 **C. SOBBH chunked-heterodyne / signal-heterodyne (C++, WDM domain):**
 
@@ -254,8 +251,6 @@ disagree for `t_ref != 0`.
   `binding_lat_spline_tdi.hpp`, `binding_wdm_settings.hpp`, `fd_domain.hh`,
   `wdm_settings.hh`, `wdm_domain.hh`.
 - `lisaconstants` (pinned `==2.0.2`): `utils/constants.py`.
-- `eryn`: `eryn.utils.transform.TransformContainer` (only in `mbhphentax.py`; `eryn` is in
-  the `sampling` extra, not a core dependency).
 - `phentax` (external, `asantini29/phentax`, not on PyPI): optional extra `bbhx[phentax]`,
   imported lazily so the package works without it.
 - No `gbgpu` import (the old GBGPU-copied `utils/citations.py` / `utils/config.py` were
@@ -321,7 +316,7 @@ other LISA Analysis Tools repo (GBGPU, FastEMRIWaveforms, Eryn, lisa-on-gpu) imp
   docstring, "Convention note"). MBH folds the inclination into the per-mode spherical
   harmonic and passes `inc=0` to the response. SOBBH passes the *real* inclination,
   because its amplitude is the intrinsic (no-inclination) PN amplitude.
-- **`phentax` coarse-graining scale** (`mbhphentax.MBH_TDIONFLY_COARSE_SCALE = 48.0`):
+- **`phentax` coarse-graining scale** (48.0 in lisatools, `stock/erebor/wrappers.MBH_TDIONFLY_COARSE_SCALE`):
   this value is required to resolve the merger/ringdown (~0.886 s spacing). The phentax
   default of 12 under-resolves it and leaves a spurious ~5e-22 mismatch floor. The
   `mbh_tdionfly_tutorial` notebook uses the phentax default.
@@ -332,9 +327,8 @@ other LISA Analysis Tools repo (GBGPU, FastEMRIWaveforms, Eryn, lisa-on-gpu) imp
   entry, but BBHx registers no JAX backend.
 - **`NewHeterodynedLikelihood`** is GPU-only. It supports single-mode templates only, and `reference_d_d` is indexed
   by reference index (correct only for one-to-one reference / data mapping).
-- **Docs build imports:** `docs/source/user/sobbh.rst` autodocs `JaxSOBBHSource` (needs
-  `jax`), and `main.rst` autodocs `bbhx.mbhphentax` (needs `eryn`). Neither is in the `doc`
-  extra.
+- **Docs build imports:** `docs/source/user/sobbh.rst` autodocs `JaxSOBBHSource`, which needs
+  `jax`. It is not in the `doc` extra.
 
 ## 8. Where to look for X
 
@@ -357,7 +351,6 @@ other LISA Analysis Tools repo (GBGPU, FastEMRIWaveforms, Eryn, lisa-on-gpu) imp
 | Native build (CMake), CPU/GPU target wiring, LAT/GBT header consumption | `src/bbhx/cutils/CMakeLists.txt`, root `CMakeLists.txt` |
 | Backend/parallel-module base class | `src/bbhx/utils/parallelbase.py` |
 | Package-level backend registration / imports | `src/bbhx/__init__.py` |
-| Legacy phentax adapters / transform containers | `src/bbhx/mbhphentax.py` |
 | Tests / usage examples for the classic pipeline | `tests/test_bbhx.py` |
 | Tests for MBH TDI-on-the-fly | `tests/test_mbhtdionfly.py` |
 | Sphinx docs | `docs/source/index.rst`, `docs/source/user/*.rst` |

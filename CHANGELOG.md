@@ -41,6 +41,8 @@ is, as on GitHub.
 
 ### Removed
 
+- `bbhx.mbhphentax`, two ways from the phentax waveforms to the TDI channels. Use
+  `lisatools.sources.bbh.PhenomTHMTDIWaveform`, or `bbhx.mbhtdionfly.MBHTDIonFly`, which stays.
 - `bbhx.utils.utility` and the exception classes for files and configurations in
   `bbhx.utils.exceptions`. Nothing used them.
 
