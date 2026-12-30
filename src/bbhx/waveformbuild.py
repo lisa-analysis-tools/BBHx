@@ -384,6 +384,9 @@ class BBHWaveformFD(BBHxParallelModule):
             beta (double or np.ndarray): Ecliptic latitude :math:`(\\beta\in[-\pi/2, \pi/2])`.
             psi (double or np.ndarray): Polarization angle in radians :math:`(\psi\in[0.0, \pi])`.
             t_ref (double or np.ndarray): Reference time in seconds. It is set at ``f_ref``.
+                It is the arrival time at the solar-system barycentre, on the time axis of the
+                orbits. The signal reaches LISA up to about 500 s earlier or later, depending on
+                the sky position.
             t_obs_start (double, optional): Start time of observation in years
                 in the LISA constellation reference frame. This is with reference to :math:`t=0`.
                 (Default: 0.0)
