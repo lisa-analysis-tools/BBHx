@@ -25,7 +25,8 @@ If you use this software please cite [arXiv:2005.01827](https://arxiv.org/abs/20
 Detailed installation instructions can be found in the [documentation](https://lisa-analysis-tools.github.io/BBHx/).
 Below is a quick set of instructions to install the BBHx package on CPUs and GPUs.
 
-To install the latest version of `bbhx` using `pip`, simply run:
+To install the latest version of `bbhx` using `pip`, simply run the following. pip takes a beta version only if
+you name it, as in `pip install bbhx==2.0.0b1`; otherwise you get the last release, 1.2.
 
 ```sh
 # For CPU-only version

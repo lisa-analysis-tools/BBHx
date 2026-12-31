@@ -40,8 +40,8 @@ LICENCE = "GNU GENERAL PUBLIC LICENSE"
 CLASSIFIER = "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)"
 
 SDIST_TOP = {
-    "CLAUDE.md", "CMakeLists.txt", "CONTRIBUTING.md", "CONTRIBUTORS.md", "LICENSE", "PKG-INFO",
-    "README.md", "RELEASING.md", "cmake", "pyproject.toml", "src", "tests", "tools",
+    "CHANGELOG.md", "CLAUDE.md", "CMakeLists.txt", "CONTRIBUTING.md", "CONTRIBUTORS.md", "LICENSE",
+    "PKG-INFO", "README.md", "RELEASING.md", "cmake", "pyproject.toml", "src", "tests", "tools",
 }  # fmt: skip
 
 # macOS: Homebrew's LAPACK. Linux: only the Fortran library; LAPACK is linked into the module.
