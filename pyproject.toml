@@ -21,6 +21,9 @@ description = "GPU/CPU Binary Black Hole Waveforms for LISA."
 
 readme = "README.md"
 
+# In the published wheels also LICENSES_bundled.txt: publish.yml puts it there from tools/licenses/
+license-files = ["LICENSE*"]
+
 maintainers = [
   { name = "Michael Katz", email = "mikekatz04@gmail.com" },
   { name = "Christian Chapman-Bird", email = "c.chapmanbird@gmail.com" },
@@ -139,6 +142,8 @@ sdist.exclude = [
   "src/bbhx/_editable.py",
   "src/bbhx/tests/base.py",
   "src/bbhx/git_version.py.in",
+  # The licences of libraries that only the wheels hold
+  "/tools/licenses/",
   # Kept in the repository only; tools/check_wheels.py stops a release that holds more
   "/MANIFEST.in",
   "/requirements.txt",
@@ -153,10 +158,6 @@ wheel.exclude = [
   "**.h",
   "**.hpp",
   "**/CMakeLists.txt",
-  # Installed by the LAPACK sources, if the build fetched them (GBT_LAPACKE_FETCH)
-  "/include/",
-  "/lib/",
-  "/lib64/",
 ]
 
 [tool.scikit-build.wheel.packages]

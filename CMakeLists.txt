@@ -77,57 +77,6 @@ set(BBHX_MARCH "native"
     CACHE STRING "Processor to compile for: native, portable, or a -march value")
 set_property(GLOBAL APPEND PROPERTY BBHX_OPTION_NAMES BBHX_MARCH)
 
-# GBT_LAPACKE_DETECT_WITH sets the tool used to try to detect LAPACKE locally.
-# The GBT_ prefix is deliberate: detection is delegated to GBT's
-# get_lapacke() (src/bbhx/cutils/CMakeLists.txt includes GBT's
-# cmake_functions.cmake), so the same pip
-# --config-settings=cmake.define.GBT_LAPACKE_*=... flags work across GBT,
-# GBGPU and BBHx. Possible values are:
-#
-# * AUTO: attempts PKGCONFIG and, in case of failure, CMAKE
-# * CMAKE: use CMake find_package() mechanism (try to find
-#   'lapacke-config.cmake' in CMAKE_PREFIX_PATH or in standard system locations)
-# * PKGCONFIG: use pkgconfig (which must be installed), try to find 'lapacke.pc'
-#   and its dependencies in standard system locations or in PKG_CONFIG_PATH
-# * DISABLE (or any other value): disable detection of local lapacke
-#   installation
-set(GBT_LAPACKE_DETECT_WITH "AUTO" CACHE STRING "Tool used to locate LAPACKE.")
-set_property(CACHE GBT_LAPACKE_DETECT_WITH PROPERTY STRINGS "AUTO" "CMAKE"
-                                                    "PKGCONFIG" "DISABLE")
-set_property(GLOBAL APPEND PROPERTY BBHX_OPTION_NAMES GBT_LAPACKE_DETECT_WITH)
-
-# GBT_LAPACKE_FETCH controls whether LAPACKE sources will be downloaded and
-# compiled with BBHX backends. Possible values are:
-#
-# * AUTO: will try to locate LAPACKE locally and, in case of failure, will
-#   enable the fetch mechanism
-# * ON: will always fetch LAPACKE sources and compile them, even if already
-#   present locally
-# * OFF: will disable LAPACKE fetching mechanism
-set(GBT_LAPACKE_FETCH "AUTO" CACHE STRING
-                                   "Whether to download and compile LAPACK(E)")
-set_property(CACHE GBT_LAPACKE_FETCH PROPERTY STRINGS "AUTO" "ON" "OFF")
-set_property(GLOBAL APPEND PROPERTY BBHX_OPTION_NAMES GBT_LAPACKE_FETCH)
-
-# GBT_LAPACKE_EXTRA_LIBS sets extra libraries that must be linked when linking
-# LAPACKE. For example, if importing the CPU backend fails and complains about
-# missing "gfortran" symbols, set GBT_LAPACKE_EXTRA_LIBS=gfortran. Note that if
-# this option is unset, it will be automatically set to "gfortran" if that
-# library in linkable.
-include(CheckLinkerFlag)
-check_linker_flag(CXX "-lgfortran" GFORTRAN_AVAILABLE)
-if(GFORTRAN_AVAILABLE)
-  set(DEFAULT_EXTRA_LIBS "gfortran")
-else()
-  set(DEFAULT_EXTRA_LIBS "")
-endif()
-set(GBT_LAPACKE_EXTRA_LIBS "${DEFAULT_EXTRA_LIBS}"
-    CACHE STRING "Extra libs to link to when\
-linking against LAPACKE.")
-set_property(GLOBAL APPEND PROPERTY BBHX_OPTION_NAMES GBT_LAPACKE_EXTRA_LIBS)
-unset(GFORTRAN_AVAILABLE)
-unset(DEFAULT_EXTRA_LIBS)
-
 # ---- Phony target for project specific properties ----
 add_library(bbhx INTERFACE)
 

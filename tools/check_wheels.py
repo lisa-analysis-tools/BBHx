@@ -4,7 +4,8 @@
     python tools/check_wheels.py DIRECTORY --release VERSION    and that a release is complete
 
 For each file: it holds what it must and nothing else, and it is not too large for PyPI. It
-carries the licence, and none of its requirements is one that PyPI refuses. There is no data
+carries the licence, and a wheel also those of the libraries of other projects that are linked
+into its module. None of its requirements is one that PyPI refuses. There is no data
 in it. A plug-in requires the matching versions of the other packages. A Linux module needs
 only the libraries that are expected, and the CPU code for x86-64 has no AVX instructions,
 since the wheels have to run on every processor of the baseline x86-64-v2 (BBHX_MARCH=portable
@@ -44,11 +45,10 @@ SDIST_TOP = {
     "PKG-INFO", "README.md", "RELEASING.md", "cmake", "pyproject.toml", "src", "tests", "tools",
 }  # fmt: skip
 
-# macOS: Homebrew's LAPACK. Linux: only the Fortran library; LAPACK is linked into the module.
-FORTRAN = re.compile(
-    r"bbhx/\.dylibs/lib(blas|lapack|lapacke|gfortran|quadmath|gcc_s)\b.*\.dylib$"
-    r"|bbhx\.libs/lib(gfortran|quadmath)\b.*\.so[.0-9]*$"
-)
+# Libraries of other projects that are linked into the module, by their names in
+# LICENSES_bundled.txt and by a name that is in their code
+STATIC = {"LAPACK": b"LAPACKE_", "nanobind": b"nanobind", "robin-map": b"nanobind"}
+
 SYSTEM_LIBRARIES = re.compile(
     r"(libc|libm|libdl|librt|libpthread|libgcc_s|libstdc\+\+|ld-linux.*)\.so\.\d+$"
 )
@@ -85,15 +85,14 @@ def check_wheel(path):
 
         allowed = {backend, info}
         if not flavor:
-            allowed |= {"bbhx", "bbhx.libs"}
+            allowed.add("bbhx")
         others = sorted({f.split("/")[0] for f in files} - allowed)
         if others:
             problems.append(f"unexpected in the top directory: {others}")
         rest = {f for f in files - modules if not f.startswith(info) and not SOURCE.search(f)}
-        if not flavor:  # LAPACK or the Fortran library that it needs, put there by the repair step
-            rest -= {f for f in rest if FORTRAN.match(f)}
         if rest:
-            problems.append(f"neither code nor an expected library: {sorted(rest)}")
+            problems.append(f"not code: {sorted(rest)}")
+        problems += check_licences(wheel, files, modules, info)
 
         metadata = wheel.read(f"{info}/METADATA").decode()
         parsed = Parser().parsestr(metadata)
@@ -124,15 +123,21 @@ def check_wheel(path):
     return problems
 
 
+def check_licences(wheel, files, modules, info):
+    """Every library of another project needs its licence in the wheel."""
+    texts = [wheel.read(f).decode() for f in files if f == f"{info}/licenses/LICENSES_bundled.txt"]
+    licensed = set(re.findall(r"^Name: (.+)$", "\n".join(texts), re.MULTILINE))
+    held = {name for name, mark in STATIC.items() for m in modules if mark in wheel.read(m)}
+    held |= {f for f in files if re.search(r"\.(dy)?libs/", f)}  # from auditwheel or delocate
+    return [f"holds {name}, but not its licence" for name in sorted(held - licensed)]
+
+
 def check_linux_module(file, flavor, platforms):
     """Libraries that a module needs, and the instructions that it uses."""
     problems = []
     needed = set(re.findall(r"\(NEEDED\).*\[(.*)\]", run("readelf", "-dW", file)))
     needed = {lib for lib in needed if not SYSTEM_LIBRARIES.match(lib)}
-    if flavor:
-        unexpected = needed - CUDA_LIBRARIES[flavor]
-    else:  # auditwheel ships the Fortran library in bbhx.libs
-        unexpected = {lib for lib in needed if not lib.startswith(("libgfortran", "libquadmath"))}
+    unexpected = needed - CUDA_LIBRARIES.get(flavor, set())
     if unexpected:
         problems.append(f"needs unexpected libraries: {sorted(unexpected)}")
 

@@ -38,8 +38,8 @@ concurrency:
 
 env:
   # Versions with "+" cannot be uploaded to PyPI, so these cannot be taken for releases
-  GBT_COMMIT: a5ee2c96cf1e3355408ed3f2f129069343be4a1b
-  GBT_VERSION: 0.2.0b1+ga5ee2c9
+  GBT_COMMIT: 98fe68f0172a550b69a6065898550a971556def1
+  GBT_VERSION: 0.2.0b1+g98fe68f
   LAT_COMMIT: cf6c4b2593f563d82df59ea429215c97862bc0e2
   LAT_VERSION: 2.0.0b1+gcf6c4b2
   # Python versions of the wheels. tools/check_wheels.py holds the same list.
@@ -315,37 +315,27 @@ jobs:
         with:
           name: helpers-${{ matrix.system }}-${{ matrix.arch }}
           path: helpers/
+      - name: Add the licences of the libraries that the wheels hold
+        run: cp tools/licenses/LICENSES_bundled.txt .
       - name: Build the wheels and test them
         uses: pypa/cibuildwheel@c00fd09edf27d24e38c7ca523f71e198115bee93 # v4.4.0
         env:
           CIBW_ARCHS: ${{ matrix.arch }}
-          # Linux: LAPACK is downloaded, compiled and linked into the module.
-          # pip looks into helpers/ and at PyPI. On a release the folder does not exist.
-          CIBW_CONFIG_SETTINGS_LINUX: >
+          CIBW_CONFIG_SETTINGS: >
             cmake.define.BBHX_WITH_GPU=OFF
             cmake.define.BBHX_MARCH=portable
-            cmake.define.GBT_LAPACKE_FETCH=ON
+          # pip looks into helpers/ and at PyPI. On a release the folder does not exist.
           CIBW_ENVIRONMENT_LINUX: >
-            CPM_SOURCE_CACHE=/tmp/cpm
             PIP_FIND_LINKS=/project/helpers
             SETUPTOOLS_SCM_PRETEND_VERSION="${{ needs.version.outputs.version }}"
           # macOS: the compiler and the C++ library of the system. With gcc each package
           # would ship its own libstdc++, and two of them in one process abort Python.
-          CIBW_BEFORE_ALL_MACOS: brew install gcc lapack
-          CIBW_CONFIG_SETTINGS_MACOS: >
-            cmake.define.BBHX_WITH_GPU=OFF
-            cmake.define.BBHX_MARCH=portable
-            cmake.define.GBT_LAPACKE_DETECT_WITH=PKGCONFIG
-            cmake.define.GBT_LAPACKE_FETCH=OFF
           CIBW_ENVIRONMENT_MACOS: >
             CC=clang
             CXX=clang++
-            FC="$(brew --prefix gcc)/bin/gfortran"
-            PKG_CONFIG_PATH="$(brew --prefix lapack)/lib/pkgconfig"
             PIP_FIND_LINKS="$GITHUB_WORKSPACE/helpers"
             SETUPTOOLS_SCM_PRETEND_VERSION="${{ needs.version.outputs.version }}"
-          # The libraries of Homebrew are built for the macOS of the runner
-          MACOSX_DEPLOYMENT_TARGET: '15.0'
+          MACOSX_DEPLOYMENT_TARGET: '15.0' # as gpubackendtools, which is needed
           CIBW_TEST_REQUIRES: eryn # lisatools needs it and will ask for it from 2.0.0b1 on
           CIBW_TEST_COMMAND: python {project}/tools/smoke_cpu.py
       - name: Check the files of the wheels
@@ -395,6 +385,7 @@ jobs:
             -e '/@SKIP_PLUGIN@/d' \
             pyproject.toml
           git diff pyproject.toml
+          cp tools/licenses/LICENSES_bundled.txt .
       - name: Build the wheels
         uses: pypa/cibuildwheel@c00fd09edf27d24e38c7ca523f71e198115bee93 # v4.4.0
         env:
@@ -518,8 +509,6 @@ jobs:
           PIP_FIND_LINKS: ${{ runner.temp }}/helpers
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q gfortran liblapacke-dev pkg-config
           tar -xzf "dist/bbhx-$VERSION.tar.gz" -C "$RUNNER_TEMP"
           cd "$RUNNER_TEMP"
           python -m venv env
