@@ -109,10 +109,9 @@ No BBHx waveform, response or likelihood kernel runs there.
     (`phentax.waveform.IMRPhenomTHM`) with
     `lisatools.response.tdionfly.TDTDIonTheFly`. It is pure Python, with no new
     native code.
-  - `phentax` (external, `asantini29/phentax`, NOT on PyPI) installs via the
-    `phentax` extra (`pip install 'bbhx[phentax]'`) or directly from GitHub. The
-    extra is a PEP 508 git direct reference, which must be stripped or pinned
-    before any PyPI upload.
+  - `phentax` (external, `asantini29/phentax`, on PyPI) installs via the
+    `phentax` extra (`pip install 'bbhx[phentax]'`). Never list it with a web
+    address: PyPI refuses packages that have one among their requirements.
   - Docs: `docs/source/user/main.rst` (autoclass) and
     `examples/mbh_tdionfly_tutorial.ipynb`. Test: `tests/test_mbhtdionfly.py`,
     which skips the waveform test when phentax is missing.

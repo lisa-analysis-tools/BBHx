@@ -17,8 +17,8 @@ get_target_property(BBHX_WITH_GPU bbhx WITH_GPU)
 # Mirrors how GBGPU/src/gbgpu/cutils/CMakeLists.txt does it.
 execute_process(
   COMMAND "${Python_EXECUTABLE}" -c "if True:
-    import gpubackendtools
-    print(gpubackendtools.__file__.split('__init__.py')[0] + 'cutils')"
+    import importlib.util, os
+    print(os.path.join(os.path.dirname(importlib.util.find_spec('gpubackendtools').origin), 'cutils'))"
   OUTPUT_VARIABLE GBT_CUTILS
   OUTPUT_STRIP_TRAILING_WHITESPACE)
 
@@ -39,10 +39,11 @@ include(${GBT_CMAKE_TOOLS})
 # Locate the LISAanalysistools cutils directory so we can copy Detector.cu /
 # Detector.hpp / global.hpp from the installed package (modern version) rather
 # than downloading them from GitHub main.
+# (found without importing it, which would need everything that the package needs)
 execute_process(
   COMMAND "${Python_EXECUTABLE}" -c "if True:
-    import lisatools
-    print(lisatools.__file__.split('__init__.py')[0] + 'cutils')"
+    import importlib.util, os
+    print(os.path.join(os.path.dirname(importlib.util.find_spec('lisatools').origin), 'cutils'))"
   OUTPUT_VARIABLE LISATOOLS_CUTILS
   OUTPUT_STRIP_TRAILING_WHITESPACE)
 
@@ -272,11 +273,13 @@ if(BBHX_WITH_CPU)
   # (Interpolate.cxx) is enough.
 endif()
 
-# LAPACKE: Interpolate + Likelihood need it. Detect once (idempotent).
+# LAPACKE: the CPU build of Interpolate needs it. On a GPU, it calls cuSPARSE.
 # GBT's get_lapacke() reads the GBT_LAPACKE_DETECT_WITH / GBT_LAPACKE_FETCH
 # options declared in the root CMakeLists.txt and sets GBT_LAPACKE_LIBS +
 # GBT_LAPACKE_INCLUDE_DIR.
-get_lapacke()
+if(BBHX_WITH_CPU)
+  get_lapacke()
+endif()
 
 
 # (Cython sections for interp / likelihood / response / waveformbuild /
@@ -351,10 +354,7 @@ if(BBHX_WITH_GPU)
   target_include_directories(bbhx_gpu_cbbhx PRIVATE
     "${LISATOOLS_CUTILS}"
     "${GBT_CUTILS}"
-    "${GBT_LAPACKE_INCLUDE_DIR}" # lapacke.h (for Interpolate.cu's tridiagonal solver)
   )
-  target_link_libraries(bbhx_gpu_cbbhx LINK_PUBLIC ${GBT_LAPACKE_LIBS}
-                        ${GBT_LAPACKE_EXTRA_LIBS})
   set_property(TARGET bbhx_gpu_cbbhx PROPERTY CUDA_ARCHITECTURES ${BBHX_CUDA_ARCH})
   set_property(TARGET bbhx_gpu_cbbhx PROPERTY CUDA_SEPARABLE_COMPILATION ON)
   set_property(TARGET bbhx_gpu_cbbhx PROPERTY CUDA_RESOLVE_DEVICE_SYMBOLS ON)

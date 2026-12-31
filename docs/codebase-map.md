@@ -251,7 +251,7 @@ disagree for `t_ref != 0`.
   `binding_lat_spline_tdi.hpp`, `binding_wdm_settings.hpp`, `fd_domain.hh`,
   `wdm_settings.hh`, `wdm_domain.hh`.
 - `lisaconstants` (pinned `==2.0.2`): `utils/constants.py`.
-- `phentax` (external, `asantini29/phentax`, not on PyPI): optional extra `bbhx[phentax]`,
+- `phentax` (external, `asantini29/phentax`): optional extra `bbhx[phentax]`,
   imported lazily so the package works without it.
 - No `gbgpu` import (the old GBGPU-copied `utils/citations.py` / `utils/config.py` were
   removed in `36a3419`).
