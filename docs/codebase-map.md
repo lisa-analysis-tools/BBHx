@@ -235,8 +235,8 @@ disagree for `t_ref != 0`.
 - `gpubackendtools` (GBT): `ParallelModuleBase`, `Globals`, `get_backend` /
   `has_backend` / `get_first_backend`, `Backend`, `CpuBackend` / `Cuda{11,12,13}xBackend`,
   `gpubackendtools.exceptions`, `interpolate.CubicSplineInterpolant`,
-  `gbt_backend_*.interp` (CubicSpline). Build time: `Interpolate.cu`, `gbt_global.h`,
-  `cmake_functions.cmake` / `get_lapacke()`.
+  `gbt_backend_*.interp` (CubicSpline). Build time: `Interpolate.cu` (without its
+  part that needs LAPACK), `gbt_global.h`.
 - `lisatools` (LAT):
   - `lisatools.cutils.{LISAToolsBackend,LISAToolsBackendMethods}`;
   - `lisatools.detector.{Orbits,EqualArmlengthOrbits,ESAOrbits}`;

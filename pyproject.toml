@@ -153,10 +153,6 @@ wheel.exclude = [
   "**.h",
   "**.hpp",
   "**/CMakeLists.txt",
-  # Installed by the LAPACK sources, if the build fetched them (GBT_LAPACKE_FETCH)
-  "/include/",
-  "/lib/",
-  "/lib64/",
 ]
 
 [tool.scikit-build.wheel.packages]

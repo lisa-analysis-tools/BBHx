@@ -124,16 +124,6 @@ To install this software from source, you will need:
   `lat_tdi_on_the_fly.cu`) and `gpubackendtools` (`Interpolate.cu`) packages into
   BBHx's native module.
 
-Some installation steps require the external library `LAPACK` along with its C-bindings provided by `LAPACKE`.
-If these libraries and their header files (in particular `lapacke.h`) are available on your system, they will be detected
-and used automatically. Detection is delegated to GPUBackendTools' `get_lapacke()` and
-is controlled by the CMake options `GBT_LAPACKE_DETECT_WITH` (`AUTO`, `CMAKE`,
-`PKGCONFIG` or `DISABLE`), `GBT_LAPACKE_FETCH` (`AUTO`, `ON` or `OFF`) and
-`GBT_LAPACKE_EXTRA_LIBS` (e.g. `gfortran`). Pass them as
-`pip install --config-settings=cmake.define.GBT_LAPACKE_DETECT_WITH=PKGCONFIG .`.
-By default, if `LAPACKE` is not found on your system, the installation step downloads its sources
-and adds them to the compilation tree. This makes the installation a bit longer but a lot easier.
-
 If you want to enable GPU support in BBHx, you will also need the NVIDIA CUDA Compiler `nvcc` in your path as well as
 the [CUDA toolkit](https://docs.nvidia.com/cuda/cuda-installation-guide-linux/index.html) (with, in particular, the
 libraries `CUDA Runtime Library`, `cuBLAS` and `cuSPARSE`). The CMake option `BBHX_WITH_GPU` controls the GPU build:
