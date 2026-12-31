@@ -51,9 +51,7 @@ of the mode generator (Mpc for ``IMRPhenomTHM``). The stellar-origin counterpart
 :class:`~bbhx.sobbhtdionfly.SOBBHTDIonFly`, is documented in :doc:`sobbh`.
 
 .. note::
-    ``phentax`` is not published on PyPI. Install it with the
-    ``phentax`` extra (``pip install 'bbhx[phentax]'``) or directly via
-    ``pip install git+https://github.com/asantini29/phentax.git``.
+    Install ``phentax`` with ``pip install 'bbhx[phentax]'``.
 
 .. autoclass:: bbhx.mbhtdionfly.MBHTDIonFly
     :members:

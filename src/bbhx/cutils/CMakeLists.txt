@@ -17,32 +17,19 @@ get_target_property(BBHX_WITH_GPU bbhx WITH_GPU)
 # Mirrors how GBGPU/src/gbgpu/cutils/CMakeLists.txt does it.
 execute_process(
   COMMAND "${Python_EXECUTABLE}" -c "if True:
-    import gpubackendtools
-    print(gpubackendtools.__file__.split('__init__.py')[0] + 'cutils')"
+    import importlib.util, os
+    print(os.path.join(os.path.dirname(importlib.util.find_spec('gpubackendtools').origin), 'cutils'))"
   OUTPUT_VARIABLE GBT_CUTILS
   OUTPUT_STRIP_TRAILING_WHITESPACE)
-
-# Pull in GBT's cmake_functions.cmake so we can call get_lapacke() the same
-# way GBT + GBGPU do -- the GBT_LAPACKE_{DETECT_WITH,FETCH,EXTRA_LIBS}
-# options are declared in the project root CMakeLists.txt so the same pip
-# --config-settings=cmake.define.GBT_LAPACKE_*=... flags work across all
-# sprint packages. The local apply_{cpu,gpu}_backend_common_options
-# definitions below override the GBT versions this include brings in.
-set(GBT_CMAKE_TOOLS "${GBT_CUTILS}/cmake_functions.cmake")
-if(NOT EXISTS "${GBT_CMAKE_TOOLS}")
-  message(FATAL_ERROR
-    "${GBT_CMAKE_TOOLS} not found -- gpubackendtools install is broken or "
-    "GBT_CUTILS detection failed.")
-endif()
-include(${GBT_CMAKE_TOOLS})
 
 # Locate the LISAanalysistools cutils directory so we can copy Detector.cu /
 # Detector.hpp / global.hpp from the installed package (modern version) rather
 # than downloading them from GitHub main.
+# (found without importing it, which would need everything that the package needs)
 execute_process(
   COMMAND "${Python_EXECUTABLE}" -c "if True:
-    import lisatools
-    print(lisatools.__file__.split('__init__.py')[0] + 'cutils')"
+    import importlib.util, os
+    print(os.path.join(os.path.dirname(importlib.util.find_spec('lisatools').origin), 'cutils'))"
   OUTPUT_VARIABLE LISATOOLS_CUTILS
   OUTPUT_STRIP_TRAILING_WHITESPACE)
 
@@ -272,12 +259,6 @@ if(BBHX_WITH_CPU)
   # (Interpolate.cxx) is enough.
 endif()
 
-# LAPACKE: Interpolate + Likelihood need it. Detect once (idempotent).
-# GBT's get_lapacke() reads the GBT_LAPACKE_DETECT_WITH / GBT_LAPACKE_FETCH
-# options declared in the root CMakeLists.txt and sets GBT_LAPACKE_LIBS +
-# GBT_LAPACKE_INCLUDE_DIR.
-get_lapacke()
-
 
 # (Cython sections for interp / likelihood / response / waveformbuild /
 # speciallike / newhdyn all removed at Phase BBHx.pybind.bulk -- their
@@ -321,10 +302,9 @@ if(BBHX_WITH_CPU)
     "${LISATOOLS_CUTILS}"  # ReturnPointerBase + lisatools_header_abi.hpp + LAT Detector.hpp
     "${GBT_CUTILS}"        # Interpolate.hh / InterpolateDevice.hh / gbt_global.h /
                             # cuda_complex.hpp / pybind11_cuda_array_interface.hpp
-    "${GBT_LAPACKE_INCLUDE_DIR}" # lapacke.h (for Interpolate.cu's tridiagonal solver)
   )
-  target_link_libraries(bbhx_cpu_cbbhx LINK_PUBLIC ${GBT_LAPACKE_LIBS}
-                        ${GBT_LAPACKE_EXTRA_LIBS})
+  # Of Interpolate.cu, only the Thomas solver is used, which needs no LAPACK
+  target_compile_definitions(bbhx_cpu_cbbhx PRIVATE GBT_WITHOUT_LAPACK)
   check_undefined_symbols(bbhx_cpu_cbbhx)
   target_sources(bbhx_cpu_cbbhx PUBLIC FILE_SET HEADERS FILES
                                        binding_bbhx.hpp
@@ -351,10 +331,7 @@ if(BBHX_WITH_GPU)
   target_include_directories(bbhx_gpu_cbbhx PRIVATE
     "${LISATOOLS_CUTILS}"
     "${GBT_CUTILS}"
-    "${GBT_LAPACKE_INCLUDE_DIR}" # lapacke.h (for Interpolate.cu's tridiagonal solver)
   )
-  target_link_libraries(bbhx_gpu_cbbhx LINK_PUBLIC ${GBT_LAPACKE_LIBS}
-                        ${GBT_LAPACKE_EXTRA_LIBS})
   set_property(TARGET bbhx_gpu_cbbhx PROPERTY CUDA_ARCHITECTURES ${BBHX_CUDA_ARCH})
   set_property(TARGET bbhx_gpu_cbbhx PROPERTY CUDA_SEPARABLE_COMPILATION ON)
   set_property(TARGET bbhx_gpu_cbbhx PROPERTY CUDA_RESOLVE_DEVICE_SYMBOLS ON)

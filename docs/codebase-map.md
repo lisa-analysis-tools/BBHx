@@ -235,8 +235,8 @@ disagree for `t_ref != 0`.
 - `gpubackendtools` (GBT): `ParallelModuleBase`, `Globals`, `get_backend` /
   `has_backend` / `get_first_backend`, `Backend`, `CpuBackend` / `Cuda{11,12,13}xBackend`,
   `gpubackendtools.exceptions`, `interpolate.CubicSplineInterpolant`,
-  `gbt_backend_*.interp` (CubicSpline). Build time: `Interpolate.cu`, `gbt_global.h`,
-  `cmake_functions.cmake` / `get_lapacke()`.
+  `gbt_backend_*.interp` (CubicSpline). Build time: `Interpolate.cu` (without its
+  part that needs LAPACK), `gbt_global.h`.
 - `lisatools` (LAT):
   - `lisatools.cutils.{LISAToolsBackend,LISAToolsBackendMethods}`;
   - `lisatools.detector.{Orbits,EqualArmlengthOrbits,ESAOrbits}`;
@@ -256,7 +256,7 @@ disagree for `t_ref != 0`.
 - `lisaconstants` (pinned `==2.0.2`): `utils/constants.py`.
 - `eryn`: `eryn.utils.transform.TransformContainer` (only in `mbhphentax.py`; `eryn` is in
   the `sampling` extra, not a core dependency).
-- `phentax` (external, `asantini29/phentax`, not on PyPI): optional extra `bbhx[phentax]`,
+- `phentax` (external, `asantini29/phentax`): optional extra `bbhx[phentax]`,
   imported lazily so the package works without it.
 - No `gbgpu` import (the old GBGPU-copied `utils/citations.py` / `utils/config.py` were
   removed in `36a3419`).

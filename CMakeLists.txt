@@ -64,60 +64,18 @@ set(BBHX_CUDA_ARCH "70;75;80;86;90"
           out automatically since V100 is no longer supported by nvcc.")
 set_property(GLOBAL APPEND PROPERTY BBHX_OPTION_NAMES BBHX_CUDA_ARCH)
 
+# BBHX_MARCH sets the processor that the CPU code is compiled for (the same option as
+# GBT_MARCH of gpubackendtools):
+#
+# * native: the processor of this machine (default). The result may stop with
+#   "illegal instruction" on another machine.
+# * portable: the baseline of the published wheels. On x86-64 this is x86-64-v2
+#   (Intel since 2008, AMD since 2011): SSE4.2, no AVX, no AVX-512. Elsewhere it
+#   is the compiler's own baseline: armv8-a on Linux, the M1 on macOS.
+# * any other value is given to the compiler as -march=<value>
 set(BBHX_MARCH "native"
-    CACHE STRING "Value of the -march compiler option if supported by compiler")
+    CACHE STRING "Processor to compile for: native, portable, or a -march value")
 set_property(GLOBAL APPEND PROPERTY BBHX_OPTION_NAMES BBHX_MARCH)
-
-# GBT_LAPACKE_DETECT_WITH sets the tool used to try to detect LAPACKE locally.
-# The GBT_ prefix is deliberate: detection is delegated to GBT's
-# get_lapacke() (src/bbhx/cutils/CMakeLists.txt includes GBT's
-# cmake_functions.cmake), so the same pip
-# --config-settings=cmake.define.GBT_LAPACKE_*=... flags work across GBT,
-# GBGPU and BBHx. Possible values are:
-#
-# * AUTO: attempts PKGCONFIG and, in case of failure, CMAKE
-# * CMAKE: use CMake find_package() mechanism (try to find
-#   'lapacke-config.cmake' in CMAKE_PREFIX_PATH or in standard system locations)
-# * PKGCONFIG: use pkgconfig (which must be installed), try to find 'lapacke.pc'
-#   and its dependencies in standard system locations or in PKG_CONFIG_PATH
-# * DISABLE (or any other value): disable detection of local lapacke
-#   installation
-set(GBT_LAPACKE_DETECT_WITH "AUTO" CACHE STRING "Tool used to locate LAPACKE.")
-set_property(CACHE GBT_LAPACKE_DETECT_WITH PROPERTY STRINGS "AUTO" "CMAKE"
-                                                    "PKGCONFIG" "DISABLE")
-set_property(GLOBAL APPEND PROPERTY BBHX_OPTION_NAMES GBT_LAPACKE_DETECT_WITH)
-
-# GBT_LAPACKE_FETCH controls whether LAPACKE sources will be downloaded and
-# compiled with BBHX backends. Possible values are:
-#
-# * AUTO: will try to locate LAPACKE locally and, in case of failure, will
-#   enable the fetch mechanism
-# * ON: will always fetch LAPACKE sources and compile them, even if already
-#   present locally
-# * OFF: will disable LAPACKE fetching mechanism
-set(GBT_LAPACKE_FETCH "AUTO" CACHE STRING
-                                   "Whether to download and compile LAPACK(E)")
-set_property(CACHE GBT_LAPACKE_FETCH PROPERTY STRINGS "AUTO" "ON" "OFF")
-set_property(GLOBAL APPEND PROPERTY BBHX_OPTION_NAMES GBT_LAPACKE_FETCH)
-
-# GBT_LAPACKE_EXTRA_LIBS sets extra libraries that must be linked when linking
-# LAPACKE. For example, if importing the CPU backend fails and complains about
-# missing "gfortran" symbols, set GBT_LAPACKE_EXTRA_LIBS=gfortran. Note that if
-# this option is unset, it will be automatically set to "gfortran" if that
-# library in linkable.
-include(CheckLinkerFlag)
-check_linker_flag(CXX "-lgfortran" GFORTRAN_AVAILABLE)
-if(GFORTRAN_AVAILABLE)
-  set(DEFAULT_EXTRA_LIBS "gfortran")
-else()
-  set(DEFAULT_EXTRA_LIBS "")
-endif()
-set(GBT_LAPACKE_EXTRA_LIBS "${DEFAULT_EXTRA_LIBS}"
-    CACHE STRING "Extra libs to link to when\
-linking against LAPACKE.")
-set_property(GLOBAL APPEND PROPERTY BBHX_OPTION_NAMES GBT_LAPACKE_EXTRA_LIBS)
-unset(GFORTRAN_AVAILABLE)
-unset(DEFAULT_EXTRA_LIBS)
 
 # ---- Phony target for project specific properties ----
 add_library(bbhx INTERFACE)
@@ -125,11 +83,21 @@ add_library(bbhx INTERFACE)
 # ---- Enable building the CPU version of backends by default ----
 set_target_properties(bbhx PROPERTIES WITH_CPU ON)
 
-# ---- Test whether the BBHX_MARCH option is supported by CXX compiler ----
+# ---- Turn BBHX_MARCH into a compiler option, if the compiler supports it ----
 include(CheckCXXCompilerFlag)
-set(BBHX_MARCH_CXX_OPT "-march=${BBHX_MARCH}")
-check_cxx_compiler_flag("${BBHX_MARCH_CXX_OPT}" CXX_COMPILER_SUPPORTS_BBHX_MARCH)
-if(CXX_COMPILER_SUPPORTS_BBHX_MARCH)
+if(NOT BBHX_MARCH STREQUAL "portable")
+  set(BBHX_MARCH_CXX_OPT "-march=${BBHX_MARCH}")
+elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
+  set(BBHX_MARCH_CXX_OPT "-march=x86-64-v2")
+else()
+  set(BBHX_MARCH_CXX_OPT "")
+endif()
+if(BBHX_MARCH_CXX_OPT)
+  check_cxx_compiler_flag("${BBHX_MARCH_CXX_OPT}" CXX_COMPILER_SUPPORTS_BBHX_MARCH)
+endif()
+if(NOT BBHX_MARCH_CXX_OPT)
+  message(STATUS "The CPU code is compiled for the compiler's own baseline.")
+elseif(CXX_COMPILER_SUPPORTS_BBHX_MARCH)
   set_property(TARGET bbhx PROPERTY CXX_MARCH
                                                  "${BBHX_MARCH_CXX_OPT}")
   message(STATUS "The CXX compiler supports option '${BBHX_MARCH_CXX_OPT}'.")
