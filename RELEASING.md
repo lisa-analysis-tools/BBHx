@@ -21,6 +21,11 @@ GPUBackendTools, Eryn, lisa-analysis-tools, then BBHx and GBGPU, then the LATW t
 of this package is built with `gpubackendtools` and `lisaanalysistools` from PyPI and stops at once if
 PyPI lacks the versions that `pyproject.toml` asks for.
 
+`install.sh` of lisa-analysis-tools and the tests on GitHub build the packages from their branches, and
+count the versions from the last tag there. So merge these requirements into `dev` only when `dev` of
+lisa-analysis-tools has the tag `v2.0.0b1`. Otherwise `install.sh` stops with "No matching distribution
+found for lisaanalysistools>=2.0.0b1".
+
 ## Before the release
 
 - `dev` is merged into `master` by pull request, and the tests pass there.
@@ -39,8 +44,10 @@ PyPI lacks the versions that `pyproject.toml` asks for.
 4. **Approve.** When the job "All files of a release" is green, the job "Publish on PyPI" waits in
    the run: "Review deployments", `pypiconf`. **A version on PyPI can be withdrawn, never replaced.**
 5. **Check** in a new environment: `pip install bbhx==2.0.0b1`, then
-   `python tools/smoke_cpu.py`. With uv add `--prerelease allow`, or it does not find the beta
-   versions of the other packages.
+   `python tools/smoke_cpu.py`. uv up to 0.11 finds the beta versions of the other packages only if
+   you name them: `uv pip install bbhx==2.0.0b1 "lisaanalysistools>=2.0.0b1" "eryn>=1.3.0b1"
+   "gpubackendtools>=0.2.0b1"`. Not `--prerelease allow`: that also takes the release candidates of
+   SciPy and all others.
 6. **Write the release page:** `gh release create v2.0.0b1 --verify-tag --prerelease --generate-notes`.
    This also publishes the documentation, after an approval of its own.
 7. Merge `master` back into `dev`, so that versions there count from the new tag.
