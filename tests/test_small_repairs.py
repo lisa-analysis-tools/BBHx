@@ -114,6 +114,11 @@ class MessagesTest(unittest.TestCase):
                 self.assertLess(exact[0], -0.1)
                 np.testing.assert_allclose(fast.get_ll(moved), exact, rtol=1e-3)
 
+    def test_it_says_which_noise_it_takes(self):
+        freqs = np.arange(1, 1000) * 1e-5
+        with self.assertWarnsRegex(UserWarning, "sangria"):
+            HeterodynedLikelihood(one_signal, freqs, one_signal(freqs=freqs), np.ones(1), 16, force_backend="cpu")
+
     def test_frequencies_that_are_no_multiples_of_their_spacing(self):
         freqs = self.freqs + 3e-6
         data = self.gen(*self.binary, freqs=freqs, length=256, fill=True)[0]

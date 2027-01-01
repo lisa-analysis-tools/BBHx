@@ -28,6 +28,8 @@ The templates come from :class:`bbhx.waveformbuild.BBHWaveformFD` (or any genera
 the same call signature and output layout). Not used by the global-fit production runs.
 """
 
+import warnings
+
 import numpy as np
 
 from .utils.citations import Cornish_Heterodyning, Rel_Bin_citation, katz_citations
@@ -482,11 +484,13 @@ class HeterodynedLikelihood(BBHxParallelModule):
     @sens_mat.setter
     def sens_mat(self, sens_mat):
         if sens_mat is None:
-            # Post-Phase-3 LAT refactor: SensitivityMatrix subclasses take
-            # a DomainSettingsBase, not a raw frequency array. This is a
-            # placeholder built only to satisfy the constructor; it is
-            # immediately overwritten downstream when the user supplies
-            # real psd data on the het grid (set_data path).
+            warnings.warn(
+                "No sens_mat given: the likelihood takes the equal-arm noise of the model 'sangria', without the "
+                "galactic foreground. If your data have another noise, the log-likelihood is wrong by the ratio of the "
+                "two. See the example in the documentation of HeterodynedLikelihood.",
+                stacklevel=3,
+            )
+            # the grid is replaced by that of the data in init_heterodyne_info
             from lisatools.domains import FDSettings
             _settings = FDSettings(N=1001, df=1e-4, min_freq=0.0, max_freq=1e-1)
             sens_mat = AET1SensitivityMatrix(_settings)

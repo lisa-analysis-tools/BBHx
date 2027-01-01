@@ -76,6 +76,7 @@ is, as on GitHub.
   frequencies could have the same effect.
 - `HeterodynedLikelihood` rejects a template beyond the buffer only where the data go on. At the end of the data it
   could reject a template that only began a little earlier than the reference.
+- `HeterodynedLikelihood` without `sens_mat` warns that it takes the noise model `sangria`. It did so without a word.
 - Errors say what to do when a likelihood gets its parameters or its noise in the wrong shape, when the frequencies
   are missing, and when the time of the merger is not in seconds.
 - Errors of cuBLAS on a GPU raise in Python. They ended the program with the exit code of a success.
