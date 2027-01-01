@@ -15,9 +15,8 @@ Interpolation Utilities
     :inherited-members:
 
 .. note::
-   ``CubicSplineInterpolant`` moved to ``gpubackendtools.interpolate``
-   at the BBHx GBT-dedup (2026-06-05). The old
-   ``bbhx.utils.interpolate`` module no longer exists.
+   ``CubicSplineInterpolant`` is in ``gpubackendtools.interpolate`` since version 2.0. Before,
+   it was in ``bbhx.utils.interpolate``.
 
 Useful Transformation Functions
 ********************************
