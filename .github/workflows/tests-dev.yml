@@ -45,7 +45,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: lisa-analysis-tools/lisa-analysis-tools
-          ref: dev
+          ref: newcomer-2
           path: LISAanalysistools
           fetch-depth: 0
           persist-credentials: false
@@ -59,8 +59,8 @@ jobs:
           sudo apt-get install -y -q gfortran liblapacke-dev pkg-config
       - name: Build the family
         run: |
-          git -C BBHx checkout -q -B dev   # the name install.sh checks out
-          bash LISAanalysistools/install.sh
+          git -C BBHx checkout -q -B newcomer-2   # the name install.sh checks out
+          FORKED="GPUBackendTools Eryn BBHx GBGPU lisa-analysis-tools" FORK_ORG=lisa-analysis-tools FORK_BRANCH=newcomer-2 bash LISAanalysistools/install.sh
       - name: What was built
         run: |
           python -m pip install pytest
