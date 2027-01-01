@@ -86,17 +86,13 @@ Frames
   ecliptic. The LISA Analysis Tools MBH sky-mode move does this rotation before it calls
   them. :func:`~bbhx.utils.transform.mbh_sky_mode_transform` takes LISA-frame angles.
 - In the fast FD response (:class:`~bbhx.response.fastfdresponse.LISATDIResponse`, and so
-  :class:`~bbhx.waveformbuild.BBHWaveformFD`), ``lam`` / ``beta`` are used in two places:
-
-  - the transfer functions, together with the spacecraft positions of the orbit data;
-  - the orbital-delay phase, together with an analytic circular orbit in the ecliptic
-    plane.
-
-  The two agree only for ecliptic orbit data. The orbit files packaged with LISA
-  Analysis Tools (:class:`lisatools.detector.EqualArmlengthOrbits`,
-  :class:`lisatools.detector.ESAOrbits`) hold SSB-ecliptic positions, whatever their
-  ``frame`` label says. Mojito ``L1Orbits`` loaded with ``frame="icrs"`` hold ICRS
-  positions.
+  :class:`~bbhx.waveformbuild.BBHWaveformFD`), ``lam`` / ``beta`` are in the frame of the
+  orbit data. The orbit files packaged with LISA Analysis Tools
+  (:class:`lisatools.detector.EqualArmlengthOrbits`, :class:`lisatools.detector.ESAOrbits`)
+  are in ecliptic coordinates, unless you make them with ``frame="icrs"``. Mojito
+  ``L1Orbits`` hold ICRS positions, unless you load them with ``frame="ecliptic"``.
+- ``t_ref`` is the arrival time at the solar-system barycentre. The signal reaches LISA up
+  to about 500 s earlier or later, depending on the sky position.
 - The time-domain TDI-on-the-fly generators (:class:`~bbhx.mbhtdionfly.MBHTDIonFly`,
   :class:`~bbhx.sobbhtdionfly.SOBBHTDIonFly`, and LISA Analysis Tools'
   ``SOBBHTDIonTheFly``) read the sky angles in the frame of the orbit data. With ICRS

@@ -45,13 +45,9 @@ class LISATDIResponse(BBHxParallelModule):
     them into first-generation TDI with the constant armlength ``orbits.armlength`` (a
     fixed, non-breathing armlength), multiplies in the spin-weighted spherical harmonics
     of ``(inc, phi_ref)`` and the polarization ``psi``, and adds the orbital-delay phase
-    :math:`\phi_R = 2\pi f\, k \cdot p_0 / c` to the mode phase (the transfer functions are
-    also multiplied by :math:`e^{-i\phi_R}`), where ``p0`` is an analytic circular orbit of
-    radius ``AU_SI`` in the ecliptic plane at angle ``Omega0 * t``. ``lam`` / ``beta``
-    must therefore be expressed in the frame of the orbit data, and that frame must be
-    the ecliptic for the analytic delay to agree with it (true for the packaged LISA
-    Analysis Tools orbit files, whose positions are SSB-ecliptic whatever their ``frame``
-    label). The page :doc:`/general/todos` has the open questions on this convention.
+    :math:`\phi_R = 2\pi f\, k \cdot p_0 / c` to the mode phase, where ``p0`` is the centre of the
+    three spacecraft. The transfer functions hold the rest, with the spacecraft positions
+    relative to ``p0``. ``lam`` / ``beta`` must be in the frame of the orbit data.
 
     This class has GPU capability.
 
@@ -66,9 +62,9 @@ class LISATDIResponse(BBHxParallelModule):
         rescaled: If ``True``, drop the overall TDI prefactors (``2i sin(2x) e^{2ix}`` for
             XYZ; the A/E and T factors for AET) to avoid infinities at high frequency.
             Default ``False``.
-        tdi2: If ``True``, multiply the AET output by :math:`-2i \sin(4x) e^{4ix}`,
+        tdi2: If ``True``, multiply the output by :math:`-2i \sin(4x) e^{4ix}`,
             :math:`x = \pi f L / c`: the TDI 1 -> TDI 2 conversion for equal armlengths.
-            Ignored for ``TDItag="XYZ"``. Default ``False``.
+            Default ``False``.
         order_fresnel_stencil (int, optional): Order of the Fresnel stencil in the
             response. Currently, anything above 0 is not implemented (raises
             ``NotImplementedError``). This is left in for future compatibility.

@@ -57,7 +57,7 @@ lookup (`SOBBHLookupRouter`).
 | `src/bbhx/cutils/PhenomHMWaveform.{hh,cu}`, `Response.{hh,cu}`, `Likelihood.{hh,cu}`, `WaveformBuild.{hh,cu}`, `SpecialLikelihood.{hh,cu}` | The classic MBH FD pipeline kernels (formerly Cython `.pyx` modules, migrated to the binding module at Phase BBHx.pybind, 2026-06-03; nanobind since Phase 3M). |
 | `src/bbhx/cutils/sobbh_tdi_on_the_fly.{hh,cu}` | `SOBBHTDIonTheFly` (PN source class) + `SOBBHComputationGroup` (chunked-het + signal-het kernel launchers); carved out of `lisa-on-gpu` at Phase 3L.8. |
 | `src/bbhx/cutils/binding_bbhx.{hpp,cxx}` | The `cbbhx` nanobind module (`NB_MODULE(cbbhx, m)`): `BBHxComputationWrap` (MBH bound methods) + `SOBBHTDIonTheFlyWrap` + `SOBBHComputationGroupWrap` (+ `SOBBHTDIonTheFly`). |
-| `tests/` | `test_bbhx.py` (full FD waveform, PhenomHM, FD response, direct and heterodyned likelihood), `test_mbhtdionfly.py` (construction + optional phentax waveform test), `test_frame_transform.py` (SSB <-> LISA frame maps, sky-mode tiling), `test_lisaconstants_values.py` (header and Python constants vs `lisaconstants`). |
+| `tests/` | `test_bbhx.py` (full FD waveform, PhenomHM, FD response, direct and heterodyned likelihood), `test_phenomhm_amplitude.py` (PhenomHM against numbers recorded from LALSimulation, and against lalsuite itself where it is installed), `test_orbit_ends.py` (the 500 s left out at the start of the orbits), `test_mbhtdionfly.py` (construction + optional phentax waveform test), `test_frame_transform.py` (SSB <-> LISA frame maps, sky-mode tiling), `test_lisaconstants_values.py` (header and Python constants vs `lisaconstants`). |
 | `examples/` | `bbhx_tutorial.ipynb`, `sobbh_tutorial.ipynb`, `mbh_tdionfly_tutorial.ipynb` (copied into `docs/source/` by `conf.py` at build time). |
 | `docs/source/user/` | Sphinx pages: `main.rst` (`BBHWaveformFD`, `MBHTDIonFly`), `conventions.rst` (units, frames, mass ratio, reference phase/time), `waveforms.rst`, `response.rst`, `like.rst`, `sobbh.rst` (`SOBBHTDIonFly`, `SOBBHWDMComputations`, `JaxSOBBHSource`), `utils.rst` (interpolation, `utils.transform`, legacy `utils.utility`), `constants.rst`, `backends.rst` (`get_backend` etc., `BBHxParallelModule`, `cutils`, exceptions). |
 
@@ -291,12 +291,11 @@ other LISA Analysis Tools repo (GBGPU, FastEMRIWaveforms, Eryn, lisa-on-gpu) imp
   `t_ref` / `phi_ref` therefore refer to the PhenomD (2,2) amplitude-peak frequency.
   `phi_ref` is applied by the response (`Y_lm(inc, phi_ref)`), not by the waveform kernel.
 - **FD response frame:**
-  - the transfer functions use the orbit file's spacecraft positions, while the
-    orbital-delay phase uses an analytic circular ecliptic orbit (`Response.cu`,
-    see `docs/source/general/todos.rst`); `lam` / `beta` agree with both only for ecliptic orbit data (the
-    packaged LAT orbit files are SSB-ecliptic whatever their `frame="icrs"` label);
-  - `phaseRdelay` is applied to both the transfer functions and the phases, and the merger
-    arrival time does not follow the sky position (same page);
+  - `lam` / `beta` are in the frame of the orbit data (`Response.cu`): ecliptic for the packaged
+    LAT orbit files, unless they are made with `frame="icrs"`;
+  - the delay between the Sun and the centre of the spacecraft goes into the phase
+    (`phaseRdelay`), the rest into the transfer functions. `t_ref` is the arrival time at the
+    solar-system barycentre;
   - `LISATDIResponse(orbits=None)` builds `EqualArmlengthOrbits()` with the default
     backend resolution, then asserts that its flavor matches, so pass orbits explicitly.
 - **TDI-on-the-fly sky frame:** `MBHTDIonFly` / `SOBBHTDIonFly` read `(ra, dec, psi)` in

@@ -467,8 +467,9 @@ class BBHWaveformFD(BBHxParallelModule):
             psi (float or np.ndarray): Polarization angle (rad), in ``[0, pi]``.
             t_ref (float or np.ndarray): Time (s) at which the (2,2) mode reaches the
                 reference frequency above (about the merger time); every mode's t(f) is
-                shifted by ``t_ref``. It is read on the time axis of
-                ``response_gen.orbits``. Intended as an SSB-frame time; see Warning.
+                shifted by ``t_ref``. It is the arrival time at the solar-system barycentre
+                (SSB), on the time axis of ``response_gen.orbits``. The signal reaches LISA
+                up to about 500 s earlier or later, depending on the sky position.
             t_obs_start (float or np.ndarray, optional): Start of the observation in years,
                 a LISA-frame time measured from ``t = 0`` (scalar or one per binary);
                 converted per binary to an SSB time with
@@ -527,23 +528,16 @@ class BBHWaveformFD(BBHxParallelModule):
                 to the end of the orbit data).
 
         Warning:
-            ``lam`` / ``beta`` enter the transfer functions together with the spacecraft
-            positions of ``response_gen.orbits`` (they must be in that orbit data's frame)
-            and the orbital-delay phase through an analytic circular orbit in the ecliptic
-            plane, so the two agree only for ecliptic orbit data (the packaged LISA
-            Analysis Tools orbit files hold SSB-ecliptic positions whatever their
-            ``frame`` label; Mojito ``L1Orbits`` loaded with ``frame="icrs"`` do not).
-            The merger arrival time does not follow the sky position at fixed
-            ``t_ref`` the way the LISA Analysis Tools time-domain response does (see
-            :doc:`/general/todos`).
+            ``lam`` / ``beta`` have to be in the frame of the orbit data of ``response_gen.orbits``.
+            It is the ecliptic for the packaged LISA Analysis Tools orbit files, unless they are
+            made with ``frame="icrs"``, and ICRS for Mojito ``L1Orbits`` loaded that way. The
+            conversion of ``t_obs_start`` and ``t_obs_end`` expects the ecliptic.
         """
 
         for name, value in (("t_obs_start", t_obs_start), ("t_obs_end", t_obs_end)):
             if self.backend.uses_gpu and isinstance(value, self.xp.ndarray):
                 raise ValueError(f"{name} has to be a float or a NumPy array, also on a GPU. It is a CuPy array.")
 
-        # The merger arrival time does not follow the sky position at fixed ``t_ref``:
-        # measured numbers and the suspected cause are in docs/source/general/todos.rst
         # make sure everything is at least a 1D array
         m1 = np.atleast_1d(m1)
         m2 = np.atleast_1d(m2)
