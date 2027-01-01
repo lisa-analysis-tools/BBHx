@@ -547,8 +547,8 @@ class HeterodynedLikelihood(BBHxParallelModule):
 
         Raises:
             AssertionError: The reference band holds no more than ``length_f_het`` data
-                frequencies, or it starts at data index 1 / ends at index ``n - 2``
-                (degenerate outer buffer).
+                frequencies.
+            ValueError: The data frequencies are not multiples of their spacing.
         """
 
         template_gen_kwargs = {} if template_gen_kwargs is None else template_gen_kwargs
@@ -606,13 +606,11 @@ class HeterodynedLikelihood(BBHxParallelModule):
         if min_freq_ind_lower < 0:
             min_freq_ind_lower = 0
         max_freq_ind_lower = inds_freq_keep[0] - 1
-        assert min_freq_ind_lower != max_freq_ind_lower
 
         min_freq_ind_upper = inds_freq_keep[-1] + 1
         max_freq_ind_upper = inds_freq_keep[-1] + (self.half_buffer + 1)
         if max_freq_ind_upper > self.f_dense.shape[0] - 1:
             max_freq_ind_upper = self.f_dense.shape[0] - 1
-        assert min_freq_ind_upper != max_freq_ind_upper
 
         self.outer_inds = self.xp.concatenate([self.xp.arange(self.f_dense.shape[0])[min_freq_ind_lower:max_freq_ind_lower + 1], self.xp.arange(self.f_dense.shape[0])[min_freq_ind_upper:max_freq_ind_upper + 1]]) 
         self.outer_freqs = self.xp.concatenate([self.f_dense[min_freq_ind_lower:max_freq_ind_lower + 1], self.f_dense[min_freq_ind_upper:max_freq_ind_upper + 1]]) 
