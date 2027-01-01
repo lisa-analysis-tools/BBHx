@@ -70,9 +70,9 @@ html_theme = "sphinx_rtd_theme"
 # relative to this directory. They are copied after the builtin static files,
 # so a file named "default.css" will overwrite the builtin "default.css".
 html_static_path = ["_static"]
+html_css_files = ["tables.css"]  # long lines in tables wrap
 
 html_theme_options = {
-    "display_version": True,
     "prev_next_buttons_location": "both",
     "style_nav_header_background": "coral",
     # Toc options

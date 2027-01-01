@@ -1,298 +1,151 @@
-# GPU-Accelerated Black Hole Binary Waveforms (`bbhx`)
+# BBHx
 
-**Designed for LISA data analysis of Massive Black Hole Binaries.**
+[![Documentation](https://img.shields.io/badge/docs-bbhx-brightgreen)](https://lisa-analysis-tools.github.io/BBHx/)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.5730687.svg)](https://doi.org/10.5281/zenodo.5730687)
 
+`bbhx` computes what LISA, the space-based gravitational-wave detector, measures from pairs of black holes: *massive*
+ones from the centres of galaxies, and *stellar-mass* ones like those that LIGO and Virgo see. It has the waveforms,
+the response of the detector, and fast likelihoods for measuring the parameters. It runs on a CPU and on NVIDIA GPUs.
 
-This package implements GPU/CPU agnostic Massive Black Hole Binary waveforms and likelihood computations from [arXiv:2005.01827](https://arxiv.org/abs/2005.01827) and [arXiv:2111.01064](https://arxiv.org/abs/2111.01064). The various parts of this package are arranged to be modular as waveform or response changes or improvements are made. The main modules are:
+```python
+import numpy as np
+from bbhx.waveformbuild import BBHWaveformFD
+from lisatools.detector import EqualArmlengthOrbits
+from lisatools.sensitivity import get_sensitivity
 
-- frequency-domain waveforms (PhenomHM / PhenomD, `bbhx.waveforms.phenomhm`);
-- the fast frequency-domain LISA response (`bbhx.response.fastfdresponse`);
-- waveform building (`bbhx.waveformbuild.BBHWaveformFD`);
-- likelihoods (`bbhx.likelihood`: direct and heterodyned);
-- time-domain TDI-on-the-fly generators for MBHs (`bbhx.mbhtdionfly`, using the external [phentax](https://github.com/asantini29/phentax) model) and for stellar-origin BBHs (`bbhx.sobbhtdionfly`);
-- the SOBBH chunked-heterodyne WDM likelihood (`bbhx.sobbhcomps`) and its native kernels;
-- utilities (SSB <-> LISA frame transforms, constants, backends).
+orbits = EqualArmlengthOrbits(force_backend="cpu")
+wave_gen = BBHWaveformFD(response_kwargs=dict(orbits=orbits), force_backend="cpu")
+f = np.logspace(-4, -1.4, 5000)  # Hz
+# two masses (Sun), two spins, distance (m), phase, 0, inclination,
+# ecliptic longitude and latitude, polarisation, time of the merger (s)
+binary = (1e6, 5e5, 0.2, 0.4, 5.6e26, 0.0, 0.0, 1.0, 0.6, 0.8, 0.5, 1.6e7)
+A, E, T = wave_gen(*binary, freqs=f, length=1024, fill=True)[0]
+noise = get_sensitivity(f, sens_fn="A1TDISens", stochastic_params=(3.15e7,))  # one year
+snr = np.sqrt(4 * np.trapezoid((abs(A) ** 2 + abs(E) ** 2) / noise, f))
+print(f"signal-to-noise ratio: {snr:.0f}")
+```
 
-Please see the [documentation](https://lisa-analysis-tools.github.io/BBHx/) for further information on these modules. The code can be found on Github [here](https://github.com/lisa-analysis-tools/BBHx).
+This prints 2938, and needs 1 GB of memory.
 
-This package is a part of the LISA Analysis Tools environment. Generic LISA infrastructure (orbits, TDI configuration, the time-domain response, WDM / FD domains, sensitivity curves) comes from [LISA Analysis Tools](https://github.com/lisa-analysis-tools/lisa-analysis-tools) (`lisaanalysistools`), and the backend machinery from `gpubackendtools`. Physical constants come from `lisaconstants`.
+**Did you use `BBHWaveformFD` or `LISATDIResponse` of a version from 1.1.0 to 1.2.5?** Their response of LISA was
+wrong: the arms were exchanged, and the light travel time between the Sun and LISA was counted twice. Results from data
+of another code need a new analysis. Here it is corrected: see the
+[changelog](https://github.com/lisa-analysis-tools/BBHx/blob/dev/CHANGELOG.md).
 
-If you use this software please cite [arXiv:2005.01827](https://arxiv.org/abs/2005.01827), [arXiv:2111.01064](https://arxiv.org/abs/2111.01064), and the associated [Zenodo page](https://zenodo.org/records/17195311). Please also cite any constituent parts used, like the response function or waveforms. The papers for each class are listed in its docstring. (The classes' `citation` properties currently raise `NameError`: the citation module they read was removed.)
+## The packages
 
+`bbhx` is one of a family for the analysis of data from LISA. Most people install
+`lisaanalysistools` with a few extras and get the others with it.
 
-## Getting started
+| Package | Import | What it is for | Install it yourself? |
+|---|---|---|---|
+| [lisaanalysistools](https://lisa-analysis-tools.github.io/lisa-analysis-tools/) | `lisatools` | detector, noise, signals, likelihoods, global fit | **yes** |
+| [gbgpu](https://lisa-analysis-tools.github.io/GBGPU/) | `gbgpu` | waveforms of galactic binaries | comes with the extra `gb` |
+| **bbhx** (this one) | `bbhx` | waveforms of black hole binaries | comes with the extra `mbhb` |
+| [eryn](https://lisa-analysis-tools.github.io/Eryn/) | `eryn` | the sampler: tempering, changing numbers of sources | comes along. Useful on its own, also outside LISA |
+| [gpubackendtools](https://lisa-analysis-tools.github.io/GPUBackendTools/) | `gpubackendtools` | the CPU and GPU code that all of them share | comes along |
+| [FastEMRIWaveforms](https://github.com/BlackHolePerturbationToolkit/FastEMRIWaveforms) | `few` | waveforms of extreme mass-ratio inspirals; a separate project | only for EMRIs |
+| [LATW](https://github.com/lisa-analysis-tools/LATW) | | the tutorials, as notebooks | to work through them |
 
-Detailed installation instructions can be found in the [documentation](https://lisa-analysis-tools.github.io/BBHx/).
-Below is a quick set of instructions to install the BBHx package on CPUs and GPUs.
+## Install
 
-To install the latest version of `bbhx` using `pip`, simply run:
+Version 2.0, which this page describes, is not on PyPI yet. Until then, install the whole family from source, on Linux
+or macOS, in a new folder. You need [conda](https://conda-forge.org/download/):
 
 ```sh
-# For CPU-only version
-pip install bbhx
-
-# For GPU-enabled versions with CUDA 11.Y.Z
-pip install bbhx-cuda11x
-
-# For GPU-enabled versions with CUDA 12.Y.Z
-pip install bbhx-cuda12x
+conda create -n lisatools -c conda-forge --override-channels \
+    python=3.12 cxx-compiler fortran-compiler cmake ninja pkgconfig \
+    conda-forge/label/lapack_rc::liblapacke
+conda activate lisatools
+git clone -b dev https://github.com/lisa-analysis-tools/lisa-analysis-tools.git LISAanalysistools
+bash LISAanalysistools/install.sh
 ```
 
-The CUDA 13 backend (`cuda13x`) is not published as a wheel. A source build with a
-CUDA 13 toolkit builds it (see "Installing from sources" below).
+This takes some minutes. [Install](https://lisa-analysis-tools.github.io/lisa-analysis-tools/start/install.html) in the
+documentation of `lisatools` has the rest: Windows, Macs with an Intel processor, small laptops, and the coming beta for
+pip and uv. `pip install bbhx` gives you version 1.2.3, which has the wrong response.
 
-To use the time-domain MBH TDI-on-the-fly generator
-(`bbhx.mbhtdionfly.MBHTDIonFly`), you also need the
-[phentax](https://github.com/asantini29/phentax) waveform package
-(IMRPhenomTHM). It is not published on PyPI, so install it through the
-`phentax` extra (which pulls it from GitHub) or directly:
+Waveforms in the time domain (`bbhx.mbhtdionfly`) need the package [phentax](https://github.com/asantini29/phentax).
+`install.sh` installs it. It is not on PyPI: `pip install git+https://github.com/asantini29/phentax.git`.
 
-```sh
-# Via the extra (from a source/git install of bbhx)
-pip install 'bbhx[phentax]'
+**On a GPU** from NVIDIA, on Linux, `install.sh` compiles the code for it when it finds the compiler `nvcc`. You also
+need CuPy for your version of CUDA, for example `pip install cupy-cuda12x`. Then ask for it with
+`force_backend="cuda12x"` or `"cuda13x"` where the examples have `"cpu"`. If something is missing, this says what:
 
-# Or directly
-pip install git+https://github.com/asantini29/phentax.git
-```
-
-To know your CUDA version, run the tool `nvidia-smi` in a terminal and check the CUDA version reported in the table header:
-
-```sh
-$ nvidia-smi
-+-----------------------------------------------------------------------------------------+
-| NVIDIA-SMI 550.54.15              Driver Version: 550.54.15      CUDA Version: 12.4     |
-|-----------------------------------------+------------------------+----------------------+
-...
-```
-
-You may also install `bbhx` directly using conda (including on Windows)
-as well as its CUDA 12.x plugin (only on Linux). It is strongly advised to:
-
-1. Ensure that your conda environment makes sole use of the `conda-forge` channel
-2. Install `bbhx` directly when building your conda environment, not afterwards
-
-```sh
-# For CPU-only version, on either Linux, macOS or Windows:
-conda create --name bbhx_cpu -c conda-forge --override-channels python=3.12 bbhx
-conda activate bbhx_cpu
-
-# For CUDA 12.x version, only on Linux
-conda create --name bbhx_cuda -c conda-forge --override-channels python=3.12 bbhx-cuda12x
-conda activate bbhx_cuda
-```
-
-Now, in a python file or notebook:
-
-```py3
-import bbhx
-```
-
-You may check the currently available backends:
-
-```py3
->>> for backend in ["cpu", "cuda11x", "cuda12x", "cuda13x"]:
-...     status = "available" if bbhx.has_backend(backend) else "unavailable"
-...     print(f" - Backend '{backend}': {status}")
- - Backend 'cpu': available
- - Backend 'cuda11x': unavailable
- - Backend 'cuda12x': unavailable
- - Backend 'cuda13x': unavailable
-```
-
-`bbhx.has_backend` accepts these flavor names (or the full `bbhx_<flavor>` names). It
-does not accept the `cuda` / `gpu` aliases: it raises `ValueError` for them. For
-`bbhx.get_backend` and for the `force_backend` argument of the compute classes, `cuda`
-(and its alias `gpu`) means the first available of `cuda13x`, `cuda12x` and `cuda11x`.
-
-If you expected a backend to be available but it is not, call `bbhx.get_backend` with its
-name, e.g. `bbhx.get_backend("cuda12x")`. The exception it raises is chained to the
-original import error, which names the missing piece. A BBHx backend needs three native
-modules of the same flavor (`bbhx_backend_<flavor>`, `lisatools_backend_<flavor>` and
-`gbt_backend_<flavor>`), and a CUDA backend also needs `cupy`.
-
-Once BBHx is working and the expected backends are selected, check out the [examples notebooks](https://github.com/lisa-analysis-tools/BBHx/tree/master/examples/)
-on how to start with this software. The LISA Analysis Tools Workshop tutorials
-([LATW](https://github.com/lisa-analysis-tools/LATW)) cover the wider stack.
-
-## Installing from sources
-
-### Prerequisites
-
-To install this software from source, you will need:
-
-- A C++ compiler (g++, clang++, ...)
-- Python 3.12 or newer. BBHx itself declares `>=3.9`, but its `lisaanalysistools`
-  dependency requires `>=3.12`.
-- The build requirements listed in `pyproject.toml`, in particular `gpubackendtools`,
-  `lisaanalysistools` and `nanobind==2.12.0` (pip installs them in its isolated build
-  environment unless you pass `--no-build-isolation`). The build compiles sources and
-  headers taken from the installed `lisaanalysistools` (e.g. `Detector.cu`,
-  `lat_tdi_on_the_fly.cu`) and `gpubackendtools` (`Interpolate.cu`) packages into
-  BBHx's native module.
-
-Some installation steps require the external library `LAPACK` along with its C-bindings provided by `LAPACKE`.
-If these libraries and their header files (in particular `lapacke.h`) are available on your system, they will be detected
-and used automatically. Detection is delegated to GPUBackendTools' `get_lapacke()` and
-is controlled by the CMake options `GBT_LAPACKE_DETECT_WITH` (`AUTO`, `CMAKE`,
-`PKGCONFIG` or `DISABLE`), `GBT_LAPACKE_FETCH` (`AUTO`, `ON` or `OFF`) and
-`GBT_LAPACKE_EXTRA_LIBS` (e.g. `gfortran`). Pass them as
-`pip install --config-settings=cmake.define.GBT_LAPACKE_DETECT_WITH=PKGCONFIG .`.
-By default, if `LAPACKE` is not found on your system, the installation step downloads its sources
-and adds them to the compilation tree. This makes the installation a bit longer but a lot easier.
-
-If you want to enable GPU support in BBHx, you will also need the NVIDIA CUDA Compiler `nvcc` in your path as well as
-the [CUDA toolkit](https://docs.nvidia.com/cuda/cuda-installation-guide-linux/index.html) (with, in particular, the
-libraries `CUDA Runtime Library`, `cuBLAS` and `cuSPARSE`). The CMake option `BBHX_WITH_GPU` controls the GPU build:
-
-- `AUTO` (default): build the GPU backend when a CUDA toolchain is found;
-- `ON`: build it, and fail without a toolchain;
-- `OFF`: build the CPU backend only;
-- `ONLY`: build the GPU backend only;
-- `BARE`: build no backend.
-
-`BBHX_CUDA_ARCH` sets the CUDA architectures (default `70;75;80;86;90`; `70` is dropped
-for CUDA >= 13). The GPU backend is named after the toolkit's major version
-(`cuda11x`, `cuda12x` or `cuda13x`).
-
-### Installation instructions using conda
-
-We recommend installing BBHx using conda, so that the compilers are all within one environment.
-First clone the repo
-
-```
-git clone https://github.com/lisa-analysis-tools/BBHx.git
-cd BBHx
-```
-
-Now create an environment (these instructions work for all platforms, but some
-adjustments may be needed):
-
-```
-conda create -n bbhx_env -y -c conda-forge --override-channels \
-    python=3.12 cxx-compiler pkgconfig conda-forge/label/lapack_rc::liblapacke
-```
-
-activate the environment
-
-```
-conda activate bbhx_env
-```
-
-Then we can install locally for development:
-```
-pip install -e '.[doc,testing]'
-```
-
-### The development stack
-
-On the `dev` branch, BBHx is built against the development branches of the LISA
-Analysis Tools packages (GPUBackendTools, LISA Analysis Tools, ...). The central
-installer `install.sh` of the
-[LISA Analysis Tools repository](https://github.com/lisa-analysis-tools/lisa-analysis-tools)
-clones and installs the whole stack side by side. It installs BBHx (branch `dev`) with
-`pip install --no-build-isolation -e .`, so that the build uses the
-already installed development versions of `gpubackendtools` and `lisaanalysistools`.
-
-### Installation instructions using conda on GPUs and linux
-Below is a quick set of instructions to install the BBHx package on GPUs and linux.
-
-```sh
-conda create -n bbhx_env -c conda-forge bbhx-cuda12x python=3.12
-conda activate bbhx_env
-```
-
-Test the installation device by running python
+<!-- not run: needs a GPU -->
 ```python
 import bbhx
+
 bbhx.get_backend("cuda12x")
 ```
 
-### Running the installation
+## Learn
 
-To start the from-source installation, ensure the pre-requisite are met, clone
-the repository, and then simply run a `pip install` command:
+- [First tutorial](https://github.com/lisa-analysis-tools/BBHx/blob/dev/examples/bbhx_tutorial.ipynb): a massive black
+  hole binary as a function of frequency, its likelihood, and the coordinates of LISA.
+- [In the time domain](https://github.com/lisa-analysis-tools/BBHx/blob/dev/examples/mbh_tdionfly_tutorial.ipynb), with
+  arms that change their length.
+- [Stellar-mass binaries](https://github.com/lisa-analysis-tools/BBHx/blob/dev/examples/sobbh_tutorial.ipynb) and their
+  fast likelihood.
+- [Documentation](https://lisa-analysis-tools.github.io/BBHx/): all classes and functions. Read the page "Conventions"
+  before you compare with another code.
+- [Tutorials of the family](https://github.com/lisa-analysis-tools/LATW/tree/dev/tutorials): the workshop notebooks.
 
-```sh
-# Clone the repository
-git clone https://github.com/lisa-analysis-tools/BBHx.git
-cd BBHx
+## Get help, and help
 
-# Run the install
-pip install .
-```
+Questions, bugs and ideas: open an [issue](https://github.com/lisa-analysis-tools/BBHx/issues).
+If you want to change something, read
+[CONTRIBUTING.md](https://github.com/lisa-analysis-tools/BBHx/blob/dev/CONTRIBUTING.md). Pull requests go to the branch
+`dev`.
 
-If the installation does not work, first check the [detailed installation
-documentation](https://lisa-analysis-tools.github.io/BBHx/). If
-it still does not work, please open an issue on the
-[GitHub repository](https://github.com/lisa-analysis-tools/BBHx/issues)
-or contact the developers through other means.
+## Cite
 
+Please cite the software on [Zenodo](https://doi.org/10.5281/zenodo.5730687),
+[Katz et al. 2020](https://arxiv.org/abs/2005.01827), [Katz 2021](https://arxiv.org/abs/2111.01064), and the papers
+behind the waveform and the response that you use. Every class lists its papers as BibTeX: `print(wave_gen.citation)`.
 
+## Change the code
 
-### Running the Tests
-
-The tests need some dependencies that are not installed by default (the `[testing]`
-extra adds `matplotlib`). The MBH TDI-on-the-fly waveform test also needs `phentax` and
-is skipped without it. To install the extra, add the `[testing]` label to the BBHx
-package name when installing it. E.g:
-
-```sh
-# For CPU-only version with testing enabled
-pip install bbhx[testing]
-
-# For GPU version with CUDA 12.Y and testing enabled
-pip install bbhx-cuda12x[testing]
-
-# For from-source install with testing enabled
-git clone https://github.com/lisa-analysis-tools/BBHx.git
-cd BBHx
-pip install '.[testing]'
-```
-
-To run the tests, open a terminal in a directory containing the sources of BBHx and then run the `unittest` module in `discover` mode:
+`install.sh` puts the package next to the others, in the folder `BBHx`, and installs a link to it. A change in a
+Python file is active the next time you start Python. After a change in a C++ or CUDA file, compile the package again,
+in its folder:
 
 ```sh
-$ git clone https://github.com/lisa-analysis-tools/BBHx.git
-$ cd BBHx
-$ python -m unittest discover  # the CI runs "python -m unittest tests/test*"
-...
-OK
+export PIP_CONSTRAINT="path/to/LISAanalysistools/constraints/sprint.txt"
+pip install --no-build-isolation -e . \
+    --config-settings=cmake.define.GBT_LAPACKE_DETECT_WITH=PKGCONFIG
 ```
 
-## Contributing
+The constraint file keeps `nanobind` at one version in all packages. Further options go in the same way, each with
+`--config-settings=cmake.define.NAME=VALUE`:
 
-Please read [CONTRIBUTING.md](https://github.com/lisa-analysis-tools/BBHx/blob/dev/CONTRIBUTING.md) for details on our code of conduct, and the process for submitting pull requests to us.
+| Option | Meaning |
+|---|---|
+| `BBHX_WITH_GPU` | `AUTO` (default) compiles the code for the GPU if the CUDA compiler `nvcc` is there; `ON`, `OFF`; `ONLY` leaves out the CPU |
+| `BBHX_CUDA_ARCH` | the kinds of GPU, default `70;75;80;86;90` |
+| `GBT_LAPACKE_DETECT_WITH` | how to find the library LAPACKE: `AUTO`, `PKGCONFIG`, `CMAKE`, or `DISABLE` |
+| `GBT_LAPACKE_FETCH` | `ON` or `AUTO`: download and compile LAPACKE if it is not found |
 
-If you want to develop BBHx and produce documentation, install `bbhx` from source with the `[doc]` label and in `editable` mode:
+The tests are in `tests/`: `python -m unittest discover`. Those for a GPU are skipped without one. The documentation is
+in `docs/source/`. To build it, install `pandoc`, then:
 
+```sh
+pip install -e '.[doc]' --no-build-isolation
+sphinx-build -M html docs/source docs/build --define nbsphinx_execute=never
 ```
-$ git clone https://github.com/lisa-analysis-tools/BBHx.git
-$ cd BBHx
-pip install -e '.[doc,testing]'
-```
-
-This will install the packages needed to build the documentation (`sphinx`, `sphinx-rtd-theme`, `sphinx-tippy`, `myst-parser`, `nbsphinx`, `pypandoc`, `ipython`, `ipykernel`, `ipywidgets`) and to run the tests.
-
-The documentation source files are in `docs/source`. To compile the documentation locally, change to the `docs` directory and run `make html`. The tutorial notebooks are copied from `examples/` at build time. The page of the JAX SOBBH source imports `jax`.
-
-## Versioning
-
-We use [SemVer](http://semver.org/) for versioning. For the versions available, see the [tags on this repository](https://github.com/lisa-analysis-tools/BBHx/tags).
 
 ## Contributors
 
-A (non-exhaustive) list of contributors can be found in [CONTRIBUTORS.md](https://github.com/lisa-analysis-tools/BBHx/blob/dev/CONTRIBUTORS.md).
+Michael Katz, Christian Chapman-Bird, and [others](https://github.com/lisa-analysis-tools/BBHx/graphs/contributors).
+Large parts of the fast response come from Sylvain Marsat.
+
+This research was supported by the National Science Foundation under grant DGE-0948017 and the Chateaubriand Fellowship
+from the Office for Science & Technology of the Embassy of France in the United States. It was also supported in part
+through the computational resources and staff contributions provided for the Quest/Grail high performance computing
+facility at Northwestern University.
 
 ## License
 
-This project is licensed under the GNU General Public License, version 3 or (at your option) any later version - see the [LICENSE](https://github.com/lisa-analysis-tools/BBHx/blob/dev/LICENSE) file for details.
-
-## Citation
-
-Please cite [arXiv:2005.01827](https://arxiv.org/abs/2005.01827), [arXiv:2111.01064](https://arxiv.org/abs/2111.01064) and the BBHx software on [Zenodo](https://zenodo.org/records/17195311).
-Other papers need to be cited depending on the classes used (waveform models, response, heterodyning). They are listed in each class's docstring.
-
-## Acknowledgments
-
-* This research resulting in this code was supported by National Science Foundation under grant DGE-0948017 and the Chateaubriand Fellowship from the Office for Science \& Technology of the Embassy of France in the United States.
-* It was also supported in part through the computational resources and staff contributions provided for the Quest/Grail high performance computing facility at Northwestern University.
+GNU General Public License, version 3 or later, see
+[LICENSE](https://github.com/lisa-analysis-tools/BBHx/blob/dev/LICENSE). The other packages of the family have the
+Apache License 2.0.
