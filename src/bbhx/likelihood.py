@@ -28,6 +28,7 @@ The templates come from :class:`bbhx.waveformbuild.BBHWaveformFD` (or any genera
 the same call signature and output layout). Not used by the global-fit production runs.
 """
 
+import copy
 import warnings
 
 import numpy as np
@@ -37,7 +38,60 @@ from .utils.constants import *
 from .utils.parallelbase import BBHxParallelModule
 from .waveformbuild import BBHWaveformFD
 
-from lisatools.sensitivity import SensitivityMatrix, AET1SensitivityMatrix
+from lisatools.domains import FDSettings
+from lisatools.sensitivity import AET1SensitivityMatrix, SensitivityMatrixBase
+from lisatools.utils.utility import asnumpy
+
+
+def _grid_of(freqs):
+    """The :class:`~lisatools.domains.FDSettings` whose active frequencies are ``freqs`` (on the host)."""
+    df = float(freqs[-1] - freqs[0]) / (len(freqs) - 1)
+    first, last = freqs[0] / df, freqs[-1] / df
+    if abs(first - round(first)) > 1e-3:
+        raise ValueError(
+            "data_freqs have to be multiples of their spacing, as the frequencies of a Fourier transform "
+            f"are. Here the first one is {first:.3f} times the spacing."
+        )
+    return FDSettings(
+        N=int(round(last)) + 1,  # from 0 on; the data may start higher
+        df=df,
+        # half a step further on each side, so that rounding loses no frequency
+        min_freq=float(freqs[0]) - 0.5 * df,
+        max_freq=float(freqs[-1]) + 0.5 * df,
+    )
+
+
+def _spectral_densities(noise, freqs):
+    """The spectral density of the noise in each channel at ``freqs``, a host array ``(channels, len(freqs))``.
+
+    ``noise`` is an array of that shape, or a noise matrix of lisatools. Where the matrix has no finite value, as at
+    the frequency 0, the density is infinite: such a frequency gets no weight.
+    """
+    if not isinstance(noise, SensitivityMatrixBase):
+        noise = np.asarray(asnumpy(noise))
+        if noise.ndim != 2 or noise.shape[1] != len(freqs):
+            raise ValueError(
+                f"The noise needs the shape (channels, frequencies), here (3, {len(freqs)}), with the spectral "
+                f"density of each channel. It has {noise.shape}. A noise matrix of lisatools works too."
+            )
+        if noise.size and np.nanmedian(noise.ravel()[:: max(1, noise.size // 1000)]) > 1e20:
+            raise ValueError("The noise has to be the spectral density, and this looks like its inverse, 1 / psd.")
+        return noise
+
+    if len(noise.channel_shape) != 1:
+        raise ValueError(
+            f"The noise matrix has the channels {tuple(noise.channel_shape)}. This likelihood takes channels with "
+            "independent noise, for example AET1SensitivityMatrix."
+        )
+    own = noise.basis_settings
+    if not (isinstance(own, FDSettings) and len(own.f_arr) == len(freqs)
+            and np.allclose(asnumpy(own.f_arr), freqs, rtol=1e-9, atol=0.0)):
+        if not getattr(noise, "can_redo", False):
+            raise ValueError("The noise matrix holds numbers on other frequencies than those of the data.")
+        noise = copy.deepcopy(noise)  # the caller's matrix stays as it is
+        noise.update_basis_settings(_grid_of(freqs))
+    density = asnumpy(noise[:])
+    return np.where(np.isfinite(density), density, np.inf)
 
 
 def _check_rows(template_gen, params):
@@ -79,8 +133,10 @@ class Likelihood(BBHxParallelModule):
         data_channels (xp.ndarray): Complex data stream, shape
             ``(nchannels, len(data_freqs))`` (3 channels with BBHx templates), NOT whitened.
             ``data_channels`` should be a numpy (cupy) array if running on the CPU (GPU).
-        psd (np.ndarray or cupy.ndarray): One-sided noise PSD :math:`S_n(f)`, shape
-            ``(nchannels, len(data_freqs))``; copied to the host.
+        psd (SensitivityMatrix, np.ndarray or cupy.ndarray): The noise. Either a noise matrix of
+            lisatools with independent channels, such as
+            :class:`~lisatools.sensitivity.AET1SensitivityMatrix`, which is evaluated at ``data_freqs``,
+            or the one-sided PSD :math:`S_n(f)` as an array, shape ``(nchannels, len(data_freqs))``.
         force_backend (str, optional): Backend name (``"cpu"``, ``"cuda12x"``, ``"cuda"``,
             ``"gpu"``, ...), see :class:`~bbhx.utils.parallelbase.BBHxParallelModule`.
             Default ``None`` picks the first available of ``cuda13x``, ``cuda12x``,
@@ -111,8 +167,13 @@ class Likelihood(BBHxParallelModule):
 
             from bbhx.likelihood import Likelihood
 
-            # wave_gen: a BBHWaveformFD; data_freqs (n,); data (3, n) A, E, T; psd (3, n)
-            like = Likelihood(wave_gen, data_freqs, data, psd, force_backend="cpu")
+            from lisatools.domains import FDSettings
+            from lisatools.sensitivity import AET1SensitivityMatrix
+
+            # wave_gen: a BBHWaveformFD; data_freqs (n,) evenly spaced; data (3, n) A, E, T
+            df = data_freqs[1] - data_freqs[0]
+            noise = AET1SensitivityMatrix(FDSettings(N=len(data_freqs) + 1, df=df), model="scirdv1")
+            like = Likelihood(wave_gen, data_freqs, data, noise, force_backend="cpu")
             # params: (12, num_bin_all) in BBHWaveformFD.__call__ order
             ll = like.get_ll(params, length=1024)
     """
@@ -136,24 +197,14 @@ class Likelihood(BBHxParallelModule):
         except AttributeError:
             data_freqs_cpu = data_freqs
 
-        # will not store psd or delta_f on GPU if being used
-        try:
-            psd = psd.get()
-        except AttributeError:
-            pass
-
-        self.psd = np.asarray(psd)
-        if self.psd.ndim != 2 or self.psd.shape[1] != len(data_freqs_cpu):
-            raise ValueError(
-                f"psd needs the shape (channels, frequencies), here (3, {len(data_freqs_cpu)}), with the "
-                f"noise of each channel. It has {self.psd.shape}."
-            )
+        # psd and delta_f stay on the host
+        self.psd = _spectral_densities(psd, data_freqs_cpu)
         self.delta_f = np.zeros_like(self.psd)
         self.delta_f[:, 1:] = np.diff(data_freqs_cpu)
         self.delta_f[:, 0] = self.delta_f[:, 1]
 
         self.noise_factors = self.xp.asarray(
-            np.sqrt(1.0 / psd * self.delta_f)
+            np.sqrt(1.0 / self.psd * self.delta_f)
         ).flatten()
 
         # store and adjust data_channels
@@ -361,10 +412,9 @@ class HeterodynedLikelihood(BBHxParallelModule):
             waveform will be interpolated. If ``length`` and ``direct`` are not given,
             it will interpolate the signal with ``length=8096``. The dict is modified in
             place. Default ``None``. See the Warning on the interpolated reference.
-        sens_mat (SensitivityMatrix, optional): LISA Analysis Tools
-            :class:`~lisatools.sensitivity.SensitivityMatrix` with a 1D (uncorrelated)
-            channel layout, whose entries ``[0]``, ``[1]``, ``[2]`` are the PSDs of the three
-            data channels; it is re-evaluated on the data grid (``update_basis_settings``).
+        sens_mat (SensitivityMatrix or np.ndarray, optional): The noise. Either a noise matrix of
+            lisatools with independent channels, which is evaluated at ``data_freqs``, or the one-sided
+            PSD :math:`S_n(f)` as an array ``(3, len(data_freqs))``.
             Default ``None`` uses :class:`~lisatools.sensitivity.AET1SensitivityMatrix`
             (the analytic equal-arm TDI 1.5 A/E/T PSDs of the model ``"sangria"``, without the
             galactic foreground). If your data have another noise, pass it: otherwise the
@@ -471,13 +521,10 @@ class HeterodynedLikelihood(BBHxParallelModule):
 
     @property
     def sens_mat(self):
-        """Sensitivity matrix of the data channels (see the ``sens_mat`` argument).
+        """The noise of the data channels, as given (see the ``sens_mat`` argument).
 
-        Setting ``None`` stores a placeholder
-        :class:`~lisatools.sensitivity.AET1SensitivityMatrix` on a dummy
-        ``FDSettings(N=1001, df=1e-4)`` grid; :meth:`init_heterodyne_info` re-evaluates the
-        matrix on the data grid. Other values must be
-        :class:`~lisatools.sensitivity.SensitivityMatrix` instances (asserted).
+        With ``None`` it is an :class:`~lisatools.sensitivity.AET1SensitivityMatrix` on the frequencies
+        of the data. A new value counts from the next :meth:`init_heterodyne_info` on.
         """
         return self._sens_mat
 
@@ -490,11 +537,7 @@ class HeterodynedLikelihood(BBHxParallelModule):
                 "two. See the example in the documentation of HeterodynedLikelihood.",
                 stacklevel=3,
             )
-            # the grid is replaced by that of the data in init_heterodyne_info
-            from lisatools.domains import FDSettings
-            _settings = FDSettings(N=1001, df=1e-4, min_freq=0.0, max_freq=1e-1)
-            sens_mat = AET1SensitivityMatrix(_settings)
-        assert isinstance(sens_mat, SensitivityMatrix)
+            sens_mat = AET1SensitivityMatrix(_grid_of(asnumpy(self.f_dense)))
         self._sens_mat = sens_mat
 
     @property
@@ -660,35 +703,8 @@ class HeterodynedLikelihood(BBHxParallelModule):
 
         df = self.f_dense[1] - self.f_dense[0]
         self.df = df
-        # should be on CPU for sensitivity computation
-        try:
-            f_n_host = self.f_dense.get()
-        except AttributeError:
-            f_n_host = self.f_dense
-
-        # Post-Phase-3 LAT refactor: SensitivityMatrix.update_frequency_arr
-        # became SensitivityMatrix.update_basis_settings, which takes a
-        # DomainSettingsBase. Wrap f_n_host in an FDSettings that covers
-        # the same active band.
-        from lisatools.domains import FDSettings
-        _df_dense = float(f_n_host[-1] - f_n_host[0]) / (len(f_n_host) - 1)
-        first, last = f_n_host[0] / _df_dense, f_n_host[-1] / _df_dense
-        if abs(first - round(first)) > 1e-3:
-            raise ValueError(
-                "data_freqs have to be multiples of their spacing, as the frequencies of a Fourier transform "
-                f"are. Here the first one is {first:.3f} times the spacing."
-            )
-        _fd_settings_dense = FDSettings(
-            N=int(round(last)) + 1,  # from 0 on; the data may start higher
-            df=_df_dense,
-            # half a step further on each side, so that rounding loses no frequency
-            min_freq=float(f_n_host[0]) - 0.5 * _df_dense,
-            max_freq=float(f_n_host[-1]) + 0.5 * _df_dense,
-        )
-        self.sens_mat.update_basis_settings(_fd_settings_dense)
-
-        # compute sensitivity at dense frequencies
-        S_n = self.xp.asarray([self.sens_mat[0], self.sens_mat[1], self.sens_mat[2]])
+        # the noise at the frequencies of the data, computed on the host
+        S_n = self.xp.asarray(_spectral_densities(self.sens_mat, asnumpy(self.f_dense)))
         self.S_n_outer = S_n[:, self.outer_inds].copy()
 
         # compute the individual frequency contributions to A0, A1 (see paper)
