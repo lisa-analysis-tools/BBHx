@@ -18,7 +18,7 @@ class HeaderVersionTest(unittest.TestCase):
         self.assertGreaterEqual(compiled.LISATOOLS_HEADER_ABI_VERSION, 1)
 
     def test_another_number_is_refused(self):
-        with self.assertRaisesRegex(BackendUnavailableException, "version 1 .* has version 2"):
+        with self.assertLogs("bbhx.cutils", "WARNING"), self.assertRaisesRegex(BackendUnavailableException, "version 1 .* has version 2"):
             _check_header_version(module(1), module(2))
 
     def test_the_same_number_or_none(self):

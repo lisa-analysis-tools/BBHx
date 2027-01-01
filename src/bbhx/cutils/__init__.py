@@ -27,6 +27,7 @@ this composition.
 """
 
 from __future__ import annotations
+import logging
 
 import dataclasses
 import typing
@@ -302,11 +303,14 @@ def _check_header_version(own, lat):
     """
     numbers = [getattr(m, "LISATOOLS_HEADER_ABI_VERSION", None) for m in (own, lat)]
     if None not in numbers and numbers[0] != numbers[1]:
-        raise BackendUnavailableException(
+        message = (
             "bbhx was compiled with version {} of the C++ headers of lisatools, and the installed "
             "lisatools has version {}. Install versions of bbhx and lisaanalysistools that were "
             "released together, or build bbhx again.".format(*numbers)
         )
+        # not only raised: without a backend by name, the next one is taken without a word
+        logging.getLogger(__name__).warning(message)
+        raise BackendUnavailableException(message)
 
 
 # --- concrete backends ---------------------------------------------------
