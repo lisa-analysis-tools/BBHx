@@ -601,6 +601,11 @@ class BBHWaveformFD(BBHxParallelModule):
 
         # this means the frequencies are what needs to be interpolated to
         elif direct is False and return_splines is False:
+            if freqs is None:
+                raise ValueError(
+                    "Give freqs, the frequencies in Hz at which you want the waveform. length is only the "
+                    "number of frequencies at which it is computed before the interpolation."
+                )
             self.data_length = len(freqs)
             if length is None:
                 raise ValueError("If direct is False, length parameter must be given.")

@@ -33,8 +33,18 @@ import numpy as np
 from .utils.citations import Cornish_Heterodyning, Rel_Bin_citation, katz_citations
 from .utils.constants import *
 from .utils.parallelbase import BBHxParallelModule
+from .waveformbuild import BBHWaveformFD
 
 from lisatools.sensitivity import SensitivityMatrix, AET1SensitivityMatrix
+
+
+def _check_rows(template_gen, params):
+    """One row for each parameter: with the axes exchanged, the generator gets wrong numbers."""
+    if isinstance(template_gen, BBHWaveformFD) and len(params) != 12:
+        raise ValueError(
+            "params needs one row for each of the 12 parameters, and one column for each binary. Here the "
+            f"shape is {np.shape(params)}. If you have one row for each binary, pass params.T."
+        )
 
 
 class Likelihood(BBHxParallelModule):
@@ -131,6 +141,11 @@ class Likelihood(BBHxParallelModule):
             pass
 
         self.psd = np.asarray(psd)
+        if self.psd.ndim != 2 or self.psd.shape[1] != len(data_freqs_cpu):
+            raise ValueError(
+                f"psd needs the shape (channels, frequencies), here (3, {len(data_freqs_cpu)}), with the "
+                f"noise of each channel. It has {self.psd.shape}."
+            )
         self.delta_f = np.zeros_like(self.psd)
         self.delta_f[:, 1:] = np.diff(data_freqs_cpu)
         self.delta_f[:, 0] = self.delta_f[:, 1]
@@ -221,6 +236,7 @@ class Likelihood(BBHxParallelModule):
         waveform_kwargs["direct"] = False
 
         # get information from waveform generators
+        _check_rows(self.waveform_gen, params)
         templateChannels, inds_start, ind_lengths = self.waveform_gen(
             *params, **waveform_kwargs
         )
@@ -315,9 +331,9 @@ class HeterodynedLikelihood(BBHxParallelModule):
         template_gen (obj): Waveform generator with the
             :class:`~bbhx.waveformbuild.BBHWaveformFD` call signature and output layout
             (it must expose ``num_bin_all``).
-        data_freqs (xp.ndarray): Frequencies for the data stream (Hz), 1D and evenly
-            spaced. ``data_freqs`` should be a numpy (cupy) array if running on the CPU
-            (GPU).
+        data_freqs (xp.ndarray): Frequencies for the data stream (Hz), 1D, evenly
+            spaced, and multiples of their spacing. ``data_freqs`` should be a numpy (cupy)
+            array if running on the CPU (GPU).
         data_channels (xp.ndarray): Complex data stream, shape ``(3, len(data_freqs))``
             (A, E, T matching ``sens_mat``). ``data_channels`` should be a numpy (cupy)
             array if running on the CPU (GPU).
@@ -348,7 +364,9 @@ class HeterodynedLikelihood(BBHxParallelModule):
             channel layout, whose entries ``[0]``, ``[1]``, ``[2]`` are the PSDs of the three
             data channels; it is re-evaluated on the data grid (``update_basis_settings``).
             Default ``None`` uses :class:`~lisatools.sensitivity.AET1SensitivityMatrix`
-            (the analytic equal-arm TDI 1.5 A/E/T PSDs, not the global-fit noise model).
+            (the analytic equal-arm TDI 1.5 A/E/T PSDs of the model ``"sangria"``, without the
+            galactic foreground). If your data have another noise, pass it: otherwise the
+            log-likelihood is wrong by the ratio of the two.
         outer_buffer (int, optional): Number of dense bins (split evenly below and above
             the reference band) handled directly in :meth:`get_ll`. Default ``1024``.
         force_backend (str, optional): Backend name (``"cpu"``, ``"cuda12x"``, ``"cuda"``,
@@ -396,9 +414,14 @@ class HeterodynedLikelihood(BBHxParallelModule):
 
             from bbhx.likelihood import HeterodynedLikelihood
 
+            from lisatools.domains import FDSettings
+            from lisatools.sensitivity import AET1SensitivityMatrix
+
             # wave_gen: a BBHWaveformFD; data_freqs (n,) evenly spaced; data (3, n) A, E, T
+            df = data_freqs[1] - data_freqs[0]
+            noise = AET1SensitivityMatrix(FDSettings(N=len(data_freqs) + 1, df=df), model="scirdv1")
             like_het = HeterodynedLikelihood(
-                wave_gen, data_freqs, data, reference_params, 128, force_backend="cpu",
+                wave_gen, data_freqs, data, reference_params, 128, sens_mat=noise, force_backend="cpu",
             )
             # params: (12, num_bin_all) in BBHWaveformFD.__call__ order
             ll = like_het.get_ll(params)
@@ -643,12 +666,19 @@ class HeterodynedLikelihood(BBHxParallelModule):
         # DomainSettingsBase. Wrap f_n_host in an FDSettings that covers
         # the same active band.
         from lisatools.domains import FDSettings
-        _df_dense = float(f_n_host[1] - f_n_host[0])
+        _df_dense = float(f_n_host[-1] - f_n_host[0]) / (len(f_n_host) - 1)
+        first, last = f_n_host[0] / _df_dense, f_n_host[-1] / _df_dense
+        if abs(first - round(first)) > 1e-3:
+            raise ValueError(
+                "data_freqs have to be multiples of their spacing, as the frequencies of a Fourier transform "
+                f"are. Here the first one is {first:.3f} times the spacing."
+            )
         _fd_settings_dense = FDSettings(
-            N=len(f_n_host) + 1,  # +1 to account for the DC bin
+            N=int(round(last)) + 1,  # from 0 on; the data may start higher
             df=_df_dense,
-            min_freq=float(f_n_host[0]),
-            max_freq=float(f_n_host[-1]),
+            # half a step further on each side, so that rounding loses no frequency
+            min_freq=float(f_n_host[0]) - 0.5 * _df_dense,
+            max_freq=float(f_n_host[-1]) + 0.5 * _df_dense,
         )
         self.sens_mat.update_basis_settings(_fd_settings_dense)
 
@@ -764,6 +794,7 @@ class HeterodynedLikelihood(BBHxParallelModule):
         waveform_kwargs["freqs"] = self.freqs
 
         # compute the new sparse template
+        _check_rows(self.template_gen, params)
         self.h_sparse = self.template_gen(*params, **waveform_kwargs)
 
         # compute complex residual
@@ -791,31 +822,34 @@ class HeterodynedLikelihood(BBHxParallelModule):
             3,
         )
 
-                # need to add any contributions to d_h and h_h outside of the heterodyne in the buffer area
-        outer_freqs = self.outer_freqs
-        waveform_kwargs["freqs"] = outer_freqs
-        waveform_kwargs_tmp = waveform_kwargs.copy()
-        # waveform_kwargs_tmp["direct"] = False
+        # need to add any contributions to d_h and h_h outside of the heterodyne in the buffer area
+        if len(self.outer_freqs) == 0:
+            # the data begin and end inside the signal: there is nothing outside
+            self.outer_h_h = self.outer_d_h = 0.0
+        else:
+            waveform_kwargs["freqs"] = self.outer_freqs
+            waveform_kwargs_tmp = waveform_kwargs.copy()
+            # waveform_kwargs_tmp["direct"] = False
 
-        self.h_outer = self.template_gen(*params, **waveform_kwargs_tmp)
+            self.h_outer = self.template_gen(*params, **waveform_kwargs_tmp)
 
-        self.outer_h_h = 4 * self.df * self.xp.sum((self.h_outer.conj() * self.h_outer) / self.S_n_outer, axis=(-1, -2))
-        self.outer_d_h = 4 * self.df * self.xp.sum((self.h_outer.conj() * self.d_outer) / self.S_n_outer, axis=(-1, -2))
-        
-        tmp_outer_lower_edge_h_h = 4 * self.df * self.xp.sum((self.h_outer[:, :, 0].conj() * self.h_outer[:, :, 0]) / self.S_n_outer[None, :, 0], axis=-1)
-        tmp_outer_lower_edge_d_h = 4 * self.df * self.xp.sum((self.h_outer[:, :, 0].conj() * self.d_outer[None, :, 0]) / self.S_n_outer[None, :, 0], axis=-1)
-        
-        tmp_outer_upper_edge_h_h = 4 * self.df * self.xp.sum((self.h_outer[:, :, -1].conj() * self.h_outer[:, :, -1]) / self.S_n_outer[None, :, -1], axis=-1)
-        tmp_outer_upper_edge_d_h = 4 * self.df * self.xp.sum((self.h_outer[:, :, -1].conj() * self.d_outer[None, :, -1]) / self.S_n_outer[None, :, -1], axis=-1)
-        
-        fix = (tmp_outer_lower_edge_h_h.real > 0.001) | (tmp_outer_upper_edge_h_h.real > 0.001) | (tmp_outer_lower_edge_d_h.real > 0.001) | (tmp_outer_upper_edge_d_h.real > 0.001)
-        if self.xp.any(fix):
-            # The template reaches beyond the buffer: reject it. The log-likelihood is
-            # -5e299, with and without phase maximization. For the threshold see
-            # docs/source/general/todos.rst
-            self.outer_h_h[fix] = 1e300
-            self.outer_d_h[fix] = 0.0
-            
+            self.outer_h_h = 4 * self.df * self.xp.sum((self.h_outer.conj() * self.h_outer) / self.S_n_outer, axis=(-1, -2))
+            self.outer_d_h = 4 * self.df * self.xp.sum((self.h_outer.conj() * self.d_outer) / self.S_n_outer, axis=(-1, -2))
+
+            tmp_outer_lower_edge_h_h = 4 * self.df * self.xp.sum((self.h_outer[:, :, 0].conj() * self.h_outer[:, :, 0]) / self.S_n_outer[None, :, 0], axis=-1)
+            tmp_outer_lower_edge_d_h = 4 * self.df * self.xp.sum((self.h_outer[:, :, 0].conj() * self.d_outer[None, :, 0]) / self.S_n_outer[None, :, 0], axis=-1)
+
+            tmp_outer_upper_edge_h_h = 4 * self.df * self.xp.sum((self.h_outer[:, :, -1].conj() * self.h_outer[:, :, -1]) / self.S_n_outer[None, :, -1], axis=-1)
+            tmp_outer_upper_edge_d_h = 4 * self.df * self.xp.sum((self.h_outer[:, :, -1].conj() * self.d_outer[None, :, -1]) / self.S_n_outer[None, :, -1], axis=-1)
+
+            fix = (tmp_outer_lower_edge_h_h.real > 0.001) | (tmp_outer_upper_edge_h_h.real > 0.001) | (tmp_outer_lower_edge_d_h.real > 0.001) | (tmp_outer_upper_edge_d_h.real > 0.001)
+            if self.xp.any(fix):
+                # The template reaches beyond the buffer: reject it. The log-likelihood is
+                # -5e299, with and without phase maximization. For the threshold see
+                # docs/source/general/todos.rst
+                self.outer_h_h[fix] = 1e300
+                self.outer_d_h[fix] = 0.0
+
         self.total_h_h = self.hdyn_h_h + self.outer_h_h
         self.total_d_h = self.hdyn_d_h + self.outer_d_h
 
