@@ -17,7 +17,7 @@ Please see the [documentation](https://lisa-analysis-tools.github.io/BBHx/) for 
 
 This package is a part of the LISA Analysis Tools environment. Generic LISA infrastructure (orbits, TDI configuration, the time-domain response, WDM / FD domains, sensitivity curves) comes from [LISA Analysis Tools](https://github.com/lisa-analysis-tools/lisa-analysis-tools) (`lisaanalysistools`), and the backend machinery from `gpubackendtools`. Physical constants come from `lisaconstants`.
 
-If you use this software please cite [arXiv:2005.01827](https://arxiv.org/abs/2005.01827), [arXiv:2111.01064](https://arxiv.org/abs/2111.01064), and the associated [Zenodo page](https://zenodo.org/records/17195311). Please also cite any constituent parts used, like the response function or waveforms. The papers for each class are listed in its docstring. (The classes' `citation` properties currently raise `NameError`: the citation module they read was removed.)
+If you use this software please cite [arXiv:2005.01827](https://arxiv.org/abs/2005.01827), [arXiv:2111.01064](https://arxiv.org/abs/2111.01064), and the associated [Zenodo page](https://doi.org/10.5281/zenodo.5730687). Please also cite any constituent parts used, like the response function or waveforms. The papers for each class are listed in its docstring, and its property `citation` gives them as BibTeX.
 
 
 ## Getting started
@@ -289,7 +289,7 @@ This project is licensed under the GNU General Public License, version 3 or (at 
 
 ## Citation
 
-Please cite [arXiv:2005.01827](https://arxiv.org/abs/2005.01827), [arXiv:2111.01064](https://arxiv.org/abs/2111.01064) and the BBHx software on [Zenodo](https://zenodo.org/records/17195311).
+Please cite [arXiv:2005.01827](https://arxiv.org/abs/2005.01827), [arXiv:2111.01064](https://arxiv.org/abs/2111.01064) and the BBHx software on [Zenodo](https://doi.org/10.5281/zenodo.5730687).
 Other papers need to be cited depending on the classes used (waveform models, response, heterodyning). They are listed in each class's docstring.
 
 ## Acknowledgments
