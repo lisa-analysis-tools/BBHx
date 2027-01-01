@@ -16,6 +16,15 @@ more than 0.001 to an inner product (``likelihood.py``). The number is a guess, 
 can be lost beyond the buffer is not known.
 *To settle it:* relate the threshold to the length of the buffer. *Open since June 2025.*
 
+**Does** ``NewHeterodynedLikelihood`` **take the noise or its inverse?**
+Its GPU kernels multiply by ``psd`` ("inverse actually" in ``cutils/Likelihood.cu``), and lisatools passes
+the inverse. The docstring says that it is the noise, and the inner product of the data with themselves
+divides by it (``reference_d_d`` in ``likelihood.py``). One of the two is wrong. By reading, that gives the
+log-likelihood a wrong offset, the same for all templates of a data set. Only a move of lisatools that no
+fit uses calls this class.
+*To settle it:* compare it with ``Likelihood`` on a GPU, and use ``psd`` in the same way in both places.
+*Open since May 2025.*
+
 Checks of the input
 -------------------
 
