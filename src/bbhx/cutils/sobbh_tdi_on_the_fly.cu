@@ -38,9 +38,9 @@
 // returned by get_amp is the GW-quadrupole "scalar" piece a = 2 M eta x / D
 // (positive); the inclination factor (1+cos^2 iota) for plus, 2 cos iota for
 // cross, plus an overall minus sign and the cos/sin split, all live in
-// LISATDIonTheFly::get_hp_hc and match the existing GB convention. The phase
+// LISATDIonTheFly::get_polarization_weights and match the existing GB convention. The phase
 // returned is the GW phase 2 * (phi_c - phase_fn(x)), with the factor of 2
-// already folded in to match get_hp_hc's cos(phase) / sin(phase) pattern.
+// already folded in to match the exp(-i phase) of get_strain.
 
 #define EULER_GAMMA_SOBBH 0.57721566490153286060
 #define MTSUN_SOBBH      LISACONSTANTS_MTSUN    // lisaconstants, via constants.h
@@ -333,7 +333,7 @@ double SOBBHTDIonTheFly::sobbh_amplitude(double t, double *params)
 
     double D_sec = D_pc * PARSEC_SOBBH / C_SI;
 
-    // Positive scalar amplitude: get_hp_hc folds in the overall minus sign
+    // Positive scalar amplitude: get_polarization_weights folds in the overall minus sign
     // and the cos(2 phi) / sin(2 phi) split, matching the GB convention.
     return 2.0 * M * eta * x / D_sec;
 }
@@ -371,7 +371,7 @@ double SOBBHTDIonTheFly::sobbh_phase(double t, double *params)
     // anchors phase = 0 at MERGER, but phi_c is the ORBITAL phase at the
     // REFERENCE epoch (t = t_ref, where f = f_low) -- add + phase(x_ref)
     // so Phi(t_ref) == phi_c. The + pi matches the validated python feed
-    // convention (phase = 2*Phi + pi into the shared get_hp_hc, whose
+    // convention (phase = 2*Phi + pi into the shared get_polarization_weights, whose
     // cos/sin split carries the overall minus). Without these two terms
     // the C++ phase differed from the python reference by a constant,
     // PARAMETER-DEPENDENT offset (measured exactly pi at the full_year

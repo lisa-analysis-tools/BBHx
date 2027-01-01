@@ -259,7 +259,7 @@ class SOBBHTDIonFly(BBHxParallelModule):
             force_backend=self.response_backend,
         )
 
-        # Real inclination + polarization: amp is intrinsic, so get_hp_hc
+        # Real inclination + polarization: amp is intrinsic, so get_polarization_weights
         # applies the (1+cos^2 i) / 2 cos i factors and the psi rotation.
         inc_arr = xp.full(1, inc)
         psi_arr = xp.full(1, psi)
