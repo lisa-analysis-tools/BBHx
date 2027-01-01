@@ -134,7 +134,7 @@ class SOBBHTDIonTheFly : public LISATDIonTheFly{
         double sobbh_tau_to_x_fn(double tau, double sigma, double delta, double eta, double s);
         // Per-sample on-the-fly evaluators. amplitude/phase are GW-quadrupole
         // conventions: phase = 2 * (phi_c - phase_fn(x)), amp = 2 M eta x / D
-        // (positive); get_hp_hc folds in -cos / -sin and the (1+cos^2 iota),
+        // (positive); get_polarization_weights folds in -cos / -sin and the (1+cos^2 iota),
         // 2 cos(iota) factors.
         CUDA_DEVICE
         double sobbh_amplitude(double t, double *params);
