@@ -127,7 +127,9 @@ class LoudBuffer(HeterodynedLikelihood):
     xp = np
     like_gen = staticmethod(lambda *args: None)  # nothing from the heterodyned band
 
-    def __init__(self, edge):
+    def __init__(self, edge, buffer_ends=(True, True)):
+        self.buffer_ends = buffer_ends
+
         def template(*params, **kwargs):
             return np.full((1, 3, 4), edge, dtype=complex)
 
@@ -148,6 +150,23 @@ class BufferTest(unittest.TestCase):
                 np.testing.assert_allclose(ll, -5e299)
                 ll = LoudBuffer(1e-3).get_ll([1.0], phase_maximize=phase_maximize)
                 np.testing.assert_allclose(ll, -0.5, atol=1e-3)
+
+    def test_it_is_not_rejected_where_the_data_end(self):
+        # there is nothing beyond: the log-likelihood has every frequency of the data
+        np.testing.assert_allclose(LoudBuffer(1.0, (False, False)).get_ll([1.0]), -1/2 * (1.0 - 48.0))
+        for buffer_ends in ((True, False), (False, True)):
+            np.testing.assert_allclose(LoudBuffer(1.0, buffer_ends).get_ll([1.0]), -5e299)
+
+    def test_which_ends_of_the_buffer_are_ends_of_the_data(self):
+        freqs = np.arange(1, 1000) * 1e-5  # the signal is between the indices 99 and 499
+        for first, last, buffer, expected in ((0, 999, 20, (True, True)), (95, 999, 20, (False, True)),
+                                              (0, 510, 20, (True, False)), (0, 300, 20, (True, False)),
+                                              (200, 999, 20, (False, True)), (0, 999, 4000, (False, False))):
+            with self.subTest(first=first, last=last, buffer=buffer):
+                part = freqs[first:last]
+                like = HeterodynedLikelihood(one_signal, part, one_signal(freqs=part), np.ones(1), 16,
+                                             outer_buffer=buffer, force_backend="cpu")
+                self.assertEqual(like.buffer_ends, expected)
 
 
 def one_signal(*params, freqs, **kwargs):

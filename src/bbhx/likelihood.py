@@ -612,6 +612,9 @@ class HeterodynedLikelihood(BBHxParallelModule):
         if max_freq_ind_upper > self.f_dense.shape[0] - 1:
             max_freq_ind_upper = self.f_dense.shape[0] - 1
 
+        # Where the buffer ends and the data go on, a template may reach beyond it (see get_ll)
+        self.buffer_ends = (bool(min_freq_ind_lower > 0), bool(max_freq_ind_upper < self.f_dense.shape[0] - 1))
+
         self.outer_inds = self.xp.concatenate([self.xp.arange(self.f_dense.shape[0])[min_freq_ind_lower:max_freq_ind_lower + 1], self.xp.arange(self.f_dense.shape[0])[min_freq_ind_upper:max_freq_ind_upper + 1]]) 
         self.outer_freqs = self.xp.concatenate([self.f_dense[min_freq_ind_lower:max_freq_ind_lower + 1], self.f_dense[min_freq_ind_upper:max_freq_ind_upper + 1]]) 
         
@@ -834,17 +837,17 @@ class HeterodynedLikelihood(BBHxParallelModule):
             self.outer_h_h = 4 * self.df * self.xp.sum((self.h_outer.conj() * self.h_outer) / self.S_n_outer, axis=(-1, -2))
             self.outer_d_h = 4 * self.df * self.xp.sum((self.h_outer.conj() * self.d_outer) / self.S_n_outer, axis=(-1, -2))
 
-            tmp_outer_lower_edge_h_h = 4 * self.df * self.xp.sum((self.h_outer[:, :, 0].conj() * self.h_outer[:, :, 0]) / self.S_n_outer[None, :, 0], axis=-1)
-            tmp_outer_lower_edge_d_h = 4 * self.df * self.xp.sum((self.h_outer[:, :, 0].conj() * self.d_outer[None, :, 0]) / self.S_n_outer[None, :, 0], axis=-1)
-
-            tmp_outer_upper_edge_h_h = 4 * self.df * self.xp.sum((self.h_outer[:, :, -1].conj() * self.h_outer[:, :, -1]) / self.S_n_outer[None, :, -1], axis=-1)
-            tmp_outer_upper_edge_d_h = 4 * self.df * self.xp.sum((self.h_outer[:, :, -1].conj() * self.d_outer[None, :, -1]) / self.S_n_outer[None, :, -1], axis=-1)
-
-            fix = (tmp_outer_lower_edge_h_h.real > 0.001) | (tmp_outer_upper_edge_h_h.real > 0.001) | (tmp_outer_lower_edge_d_h.real > 0.001) | (tmp_outer_upper_edge_d_h.real > 0.001)
-            if self.xp.any(fix):
+            for edge, ends in zip((0, -1), self.buffer_ends):
+                if not ends:
+                    continue
+                h, d = self.h_outer[:, :, edge], self.d_outer[None, :, edge]
+                weight = 4 * self.df / self.S_n_outer[None, :, edge]
+                edge_h_h = self.xp.sum(h.conj() * h * weight, axis=-1).real
+                edge_d_h = self.xp.sum(h.conj() * d * weight, axis=-1).real
                 # The template reaches beyond the buffer: reject it. The log-likelihood is
                 # -5e299, with and without phase maximization. For the threshold see
                 # docs/source/general/todos.rst
+                fix = (edge_h_h > 0.001) | (edge_d_h > 0.001)
                 self.outer_h_h[fix] = 1e300
                 self.outer_d_h[fix] = 0.0
 
