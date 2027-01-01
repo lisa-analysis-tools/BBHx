@@ -45,6 +45,8 @@ is, as on GitHub.
 - The arrays that you pass stay as they are. If `m1 < m2`, the masses and spins used to be swapped in
   your own arrays.
 - `import bbhx` prints nothing when CuPy is missing. Messages go to the loggers under `bbhx`.
+- The closed-form waveform of stellar-mass binaries takes half the time on a CPU. Its phase, some ten
+  million radians, can change by 1e-7.
 
 ### Removed
 
