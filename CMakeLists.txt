@@ -64,6 +64,11 @@ set(BBHX_CUDA_ARCH "70;75;80;86;90"
           out automatically since V100 is no longer supported by nvcc.")
 set_property(GLOBAL APPEND PROPERTY BBHX_OPTION_NAMES BBHX_CUDA_ARCH)
 
+# BBHX_CUDA_LTO optimizes the GPU code across source files: see enable_device_lto
+# in cmake_functions.cmake of gpubackendtools.
+option(BBHX_CUDA_LTO "Link-time optimization of the GPU code" OFF)
+set_property(GLOBAL APPEND PROPERTY BBHX_OPTION_NAMES BBHX_CUDA_LTO)
+
 set(BBHX_MARCH "native"
     CACHE STRING "Value of the -march compiler option if supported by compiler")
 set_property(GLOBAL APPEND PROPERTY BBHX_OPTION_NAMES BBHX_MARCH)

@@ -359,6 +359,9 @@ if(BBHX_WITH_GPU)
   set_property(TARGET bbhx_gpu_cbbhx PROPERTY CUDA_SEPARABLE_COMPILATION ON)
   set_property(TARGET bbhx_gpu_cbbhx PROPERTY CUDA_RESOLVE_DEVICE_SYMBOLS ON)
   set_property(TARGET bbhx_gpu_cbbhx PROPERTY POSITION_INDEPENDENT_CODE ON)
+  if(BBHX_CUDA_LTO)
+    enable_device_lto(bbhx_gpu_cbbhx)
+  endif()
   # NB: cuda_complex.hpp + Interpolate.hh + InterpolateDevice.hh deliberately
   # omitted from local sources -- resolved via ${GBT_CUTILS}
   # (GPUBackendTools owns the canonical copies).
