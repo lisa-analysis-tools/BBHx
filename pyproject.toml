@@ -6,7 +6,13 @@ build-backend = "scikit_build_core.build"
 # constraints/sprint.txt): cross-wheel nanobind type sharing (OrbitsWrap,
 # CubicSplineWrap, ...) requires every separately-built wheel to embed the
 # same nanobind internals ABI. Bump in ONE sprint-wide PR only.
-requires = [ "cython", "numpy", "scikit-build-core", "gpubackendtools", "lisaanalysistools", "nanobind==2.12.0"]
+requires = [
+  "numpy",
+  "gpubackendtools>=0.2.0b1",
+  "lisaanalysistools>=2.0.0b1,<2.1",
+  "scikit-build-core",
+  "nanobind==2.12.0",
+]
 
 [project]
 name = "bbhx" #@NAMESUFFIX@
@@ -14,6 +20,9 @@ name = "bbhx" #@NAMESUFFIX@
 description = "GPU/CPU Binary Black Hole Waveforms for LISA."
 
 readme = "README.md"
+
+# In the published wheels also LICENSES_bundled.txt: publish.yml puts it there from tools/licenses/
+license-files = ["LICENSE*"]
 
 maintainers = [
   { name = "Michael Katz", email = "mikekatz04@gmail.com" },
@@ -28,48 +37,33 @@ authors = [
   { name = "Niels Warburton" },
   { name = "Scott Hughes" },
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.12"
 
 classifiers = [
   "Environment :: GPU :: NVIDIA CUDA",
   "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
   "Natural Language :: English",
   "Programming Language :: C++",
-  "Programming Language :: Cython",
   "Programming Language :: Python :: 3 :: Only",
-  "Programming Language :: Python :: 3.9",
-  "Programming Language :: Python :: 3.10",
-  "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
 ]
 # version is deduced from the lattest git tag
 # description is the docstring at the top of src/bbhx/__init__.py
 dynamic = [ "version" ]
 
 dependencies = [
-  "exceptiongroup; python_version<'3.11'", # To access ExceptionGroup with Python 3.9 and 3.10
-  "h5py",
-  "jsonschema",                            # To validate content of file registry
   "lisaconstants==2.0.2",  # pinned like LAT: lisaconstants_values.h is generated from it
-  "multispline",
-  "numba",
   "numpy",
-  "nvidia-ml-py",                          # To detect CUDA version if any
-  "platformdirs",                          # To locate config and data dir on all platforms
-  "pydantic",                              # To handle citations and references with advanced dataclasses
-  "pyyaml",                                # To read file registry
-  "requests",                              # To download files automatically
-  "rich",                                  # To display downlaod progress bar
   "scipy",
-  "tqdm",
-  "wrapt",
-  "gpubackendtools", 
-  "lisaanalysistools",
+  "gpubackendtools>=0.2.0b1",
+  "lisaanalysistools>=2.0.0b1,<2.1",
   # NOTE (2026-06-10): the CUDA backends now import gbt_backend_<flavor>.interp
-  # at load time (GBT is the single registrant for CubicSplineWrap). Once
-  # GPUBackendTools publishes cuda plugin wheels, add a #@DEPS_GBTCUDA@
-  # placeholder here + a sed step in publish.yml mirroring #@DEPS_CUPYCUDA@.
+  # at load time (GBT is the single registrant for CubicSplineWrap).
+  # In a plug-in, publish.yml replaces the next four lines with its requirements.
+  #@DEPS_GBTCUDA@,
+  #@DEPS_LISATOOLSCUDA@,
   #@DEPS_CUPYCUDA@,
   #@DEPS_BBHXCORE@,
 ]
@@ -86,28 +80,22 @@ optional-dependencies.doc = [
   "sphinx-tippy",
 ]
 
-# phentax (MBH IMRPhenomTHM, external collaborator asantini29/phentax) is
-# not published on PyPI, so this extra uses a PEP 508 direct reference.
-# NOTE: wheels carrying direct-URL extras cannot be uploaded to PyPI; the
-# release pipeline must strip or pin this extra before publishing.
+# MBH IMRPhenomTHM (asantini29/phentax)
 optional-dependencies.phentax = [
-  "phentax @ git+https://github.com/asantini29/phentax.git",
+  "phentax",
 ]
 
 optional-dependencies.sampling = [
   "eryn",
-  "lisaanalysistools",
 ]
 
 optional-dependencies.testing = [
   "matplotlib",
 ]
 
-urls.Documentation = "https://bbhx.readthedocs.io/en/stable"
-urls.Download = "https://pypi.org/project/bbhx/#files"
-#urls.Homepage = "https://github.com/BlackHolePerturbationToolkit/FastEMRIWaveforms"
-#urls.Source = "https://github.com/BlackHolePerturbationToolkit/FastEMRIWaveforms"
-#urls.Tracker = "https://github.com/BlackHolePerturbationToolkit/FastEMRIWaveforms/issues"
+urls.Documentation = "https://lisa-analysis-tools.github.io/BBHx/"
+urls.Issues = "https://github.com/lisa-analysis-tools/BBHx/issues"
+urls.Source = "https://github.com/lisa-analysis-tools/BBHx"
 
 # scripts.bbhx_citations = "bbhx.cmd.citations:main" #@SKIP_PLUGIN@
 # scripts.bbhx_files = "bbhx.cmd.files:main"         #@SKIP_PLUGIN@
@@ -140,6 +128,12 @@ sdist.exclude = [
   "src/bbhx/_editable.py",
   "src/bbhx/tests/base.py",
   "src/bbhx/git_version.py.in",
+  # The licences of libraries that only the wheels hold
+  "/tools/licenses/",
+  # Kept in the repository only; tools/check_wheels.py stops a release that holds more
+  "/MANIFEST.in",
+  "/requirements.txt",
+  "/setup.py",
 ]
 
 wheel.exclude = [
@@ -150,10 +144,6 @@ wheel.exclude = [
   "**.h",
   "**.hpp",
   "**/CMakeLists.txt",
-  "lib/pkgconfig",
-  "lib/cmake",
-  "lib/*.so",
-  "lib/*.a",
 ]
 
 [tool.scikit-build.wheel.packages]
@@ -182,7 +172,7 @@ lint.ignore = [ "E741" ]
 lint.extend-per-file-ignores."*.ipynb" = [ "T201" ] # Allow "print" statements in notebooks
 
 [tool.pyproject-fmt]
-max_supported_python = "3.13"
+max_supported_python = "3.14"
 
 [tool.coverage]
 paths.source = [

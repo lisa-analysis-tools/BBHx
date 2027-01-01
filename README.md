@@ -25,34 +25,29 @@ If you use this software please cite [arXiv:2005.01827](https://arxiv.org/abs/20
 Detailed installation instructions can be found in the [documentation](https://lisa-analysis-tools.github.io/BBHx/).
 Below is a quick set of instructions to install the BBHx package on CPUs and GPUs.
 
-To install the latest version of `bbhx` using `pip`, simply run:
+To install the latest version of `bbhx` using `pip`, simply run the following. pip takes a beta version only if
+you name it, as in `pip install bbhx==2.0.0b1`; otherwise you get the last release, 1.2.
 
 ```sh
 # For CPU-only version
 pip install bbhx
 
-# For GPU-enabled versions with CUDA 11.Y.Z
-pip install bbhx-cuda11x
-
 # For GPU-enabled versions with CUDA 12.Y.Z
 pip install bbhx-cuda12x
+
+# For GPU-enabled versions with CUDA 13.Y.Z
+pip install bbhx-cuda13x
 ```
 
-The CUDA 13 backend (`cuda13x`) is not published as a wheel. A source build with a
-CUDA 13 toolkit builds it (see "Installing from sources" below).
+There are wheels for Python 3.12 to 3.14: the CPU package for Linux (x86-64, arm64) and macOS 15 or later on Apple silicon, the CUDA plugins for Linux x86-64. On other systems pip builds the CPU package from source. A CUDA plugin brings CuPy, but not NVIDIA's libraries: they come from a CUDA toolkit on the library path, or from `pip install "cupy-cuda12x[ctk]"`. CUDA 13 starts with version 2.0.0b1, which has no plugin for CUDA 11 any more.
 
 To use the time-domain MBH TDI-on-the-fly generator
 (`bbhx.mbhtdionfly.MBHTDIonFly`), you also need the
 [phentax](https://github.com/asantini29/phentax) waveform package
-(IMRPhenomTHM). It is not published on PyPI, so install it through the
-`phentax` extra (which pulls it from GitHub) or directly:
+(IMRPhenomTHM):
 
 ```sh
-# Via the extra (from a source/git install of bbhx)
 pip install 'bbhx[phentax]'
-
-# Or directly
-pip install git+https://github.com/asantini29/phentax.git
 ```
 
 To know your CUDA version, run the tool `nvidia-smi` in a terminal and check the CUDA version reported in the table header:
@@ -121,24 +116,13 @@ on how to start with this software. The LISA Analysis Tools Workshop tutorials
 To install this software from source, you will need:
 
 - A C++ compiler (g++, clang++, ...)
-- Python 3.12 or newer. BBHx itself declares `>=3.9`, but its `lisaanalysistools`
-  dependency requires `>=3.12`.
+- Python 3.12 or newer.
 - The build requirements listed in `pyproject.toml`, in particular `gpubackendtools`,
   `lisaanalysistools` and `nanobind==2.12.0` (pip installs them in its isolated build
   environment unless you pass `--no-build-isolation`). The build compiles sources and
   headers taken from the installed `lisaanalysistools` (e.g. `Detector.cu`,
   `lat_tdi_on_the_fly.cu`) and `gpubackendtools` (`Interpolate.cu`) packages into
   BBHx's native module.
-
-Some installation steps require the external library `LAPACK` along with its C-bindings provided by `LAPACKE`.
-If these libraries and their header files (in particular `lapacke.h`) are available on your system, they will be detected
-and used automatically. Detection is delegated to GPUBackendTools' `get_lapacke()` and
-is controlled by the CMake options `GBT_LAPACKE_DETECT_WITH` (`AUTO`, `CMAKE`,
-`PKGCONFIG` or `DISABLE`), `GBT_LAPACKE_FETCH` (`AUTO`, `ON` or `OFF`) and
-`GBT_LAPACKE_EXTRA_LIBS` (e.g. `gfortran`). Pass them as
-`pip install --config-settings=cmake.define.GBT_LAPACKE_DETECT_WITH=PKGCONFIG .`.
-By default, if `LAPACKE` is not found on your system, the installation step downloads its sources
-and adds them to the compilation tree. This makes the installation a bit longer but a lot easier.
 
 If you want to enable GPU support in BBHx, you will also need the NVIDIA CUDA Compiler `nvcc` in your path as well as
 the [CUDA toolkit](https://docs.nvidia.com/cuda/cuda-installation-guide-linux/index.html) (with, in particular, the
