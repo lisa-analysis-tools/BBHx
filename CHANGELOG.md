@@ -37,6 +37,8 @@ is, as on GitHub.
 - `HeterodynedLikelihood`: a buffer around the band of the reference (`outer_buffer`) for templates
   that reach a little further.
 - Backends for CUDA 13.
+- If the installed lisatools has other C++ headers than those of the build, an error says so. It gave
+  wrong numbers or a crash. (#40)
 - `bbhx.get_first_backend(["cuda12x", "cpu"])` takes a list, and `bbhx.has_backend` answers for
   `"cuda"` and `"gpu"`.
 
