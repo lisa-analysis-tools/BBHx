@@ -38,22 +38,24 @@
 // returned by get_amp is the GW-quadrupole "scalar" piece a = 2 M eta x / D
 // (positive); the inclination factor (1+cos^2 iota) for plus, 2 cos iota for
 // cross, plus an overall minus sign and the cos/sin split, all live in
-// LISATDIonTheFly::get_hp_hc and match the existing GB convention. The phase
+// LISATDIonTheFly::get_polarization_weights and match the existing GB convention. The phase
 // returned is the GW phase 2 * (phi_c - phase_fn(x)), with the factor of 2
-// already folded in to match get_hp_hc's cos(phase) / sin(phase) pattern.
+// already folded in to match the exp(-i phase) of get_strain.
 
 #define EULER_GAMMA_SOBBH 0.57721566490153286060
 #define MTSUN_SOBBH      LISACONSTANTS_MTSUN    // lisaconstants, via constants.h
 #define PARSEC_SOBBH     LISACONSTANTS_PARSEC
 
+// The half powers of x and the eighths of tau come from square roots. They were 25 of the 27 calls
+// to pow for one strain sample.
 CUDA_DEVICE
 double SOBBHTDIonTheFly::sobbh_phase_fn(double x, double sigma, double delta, double eta, double s)
 {
-    double x15 = pow(x, 1.5);
+    double x15 = x * sqrt(x);
     double x20 = x * x;
-    double x25 = pow(x, 2.5);
+    double x25 = x * x15;
     double x30 = x * x * x;
-    double x35 = pow(x, 3.5);
+    double x35 = x20 * x15;
     double logx = log(x);
 
     double Phi_0_minus_phi =
@@ -144,9 +146,9 @@ double SOBBHTDIonTheFly::sobbh_phase_fn(double x, double sigma, double delta, do
 CUDA_DEVICE
 double SOBBHTDIonTheFly::sobbh_time_to_merger_fn(double x, double sigma, double delta, double eta, double s)
 {
-    double x15 = pow(x, 1.5);
+    double x15 = x * sqrt(x);
     double x20 = x * x;
-    double x25 = pow(x, 2.5);
+    double x25 = x * x15;
     double x30 = x * x * x;
     double x40 = x20 * x20;
     double logx = log(x);
@@ -209,14 +211,14 @@ double SOBBHTDIonTheFly::sobbh_time_to_merger_fn(double x, double sigma, double 
 CUDA_DEVICE
 double SOBBHTDIonTheFly::sobbh_tau_to_x_fn(double tau, double sigma, double delta, double eta, double s)
 {
-    double tau_inv = 1.0 / tau;
-    double tau_qrt = pow(tau, 0.25);
+    double tau_qrt = sqrt(sqrt(tau));
     double tau_inv_qrt = 1.0 / tau_qrt;
-    double tau_inv_3_8 = pow(tau, -0.375);
-    double tau_inv_5_8 = pow(tau, -0.625);
-    double tau_inv_7_8 = pow(tau, -0.875);
-    double tau_inv_3_4 = pow(tau, -0.75);
-    double tau_inv_half = 1.0 / sqrt(tau);
+    double tau_inv_1_8 = sqrt(tau_inv_qrt);
+    double tau_inv_half = tau_inv_qrt * tau_inv_qrt;
+    double tau_inv_3_8 = tau_inv_qrt * tau_inv_1_8;
+    double tau_inv_5_8 = tau_inv_half * tau_inv_1_8;
+    double tau_inv_3_4 = tau_inv_half * tau_inv_qrt;
+    double tau_inv_7_8 = tau_inv_half * tau_inv_3_8;
     double logtau = log(tau);
 
     double x =
@@ -331,7 +333,7 @@ double SOBBHTDIonTheFly::sobbh_amplitude(double t, double *params)
 
     double D_sec = D_pc * PARSEC_SOBBH / C_SI;
 
-    // Positive scalar amplitude: get_hp_hc folds in the overall minus sign
+    // Positive scalar amplitude: get_polarization_weights folds in the overall minus sign
     // and the cos(2 phi) / sin(2 phi) split, matching the GB convention.
     return 2.0 * M * eta * x / D_sec;
 }
@@ -369,7 +371,7 @@ double SOBBHTDIonTheFly::sobbh_phase(double t, double *params)
     // anchors phase = 0 at MERGER, but phi_c is the ORBITAL phase at the
     // REFERENCE epoch (t = t_ref, where f = f_low) -- add + phase(x_ref)
     // so Phi(t_ref) == phi_c. The + pi matches the validated python feed
-    // convention (phase = 2*Phi + pi into the shared get_hp_hc, whose
+    // convention (phase = 2*Phi + pi into the shared get_polarization_weights, whose
     // cos/sin split carries the overall minus). Without these two terms
     // the C++ phase differed from the python reference by a constant,
     // PARAMETER-DEPENDENT offset (measured exactly pi at the full_year
@@ -408,7 +410,7 @@ double SOBBHTDIonTheFly::sobbh_f(double t, double *params)
 
     double tau = eta * (tc - t) / (5.0 * M);
     double x   = sobbh_tau_to_x_fn(tau, sigma, delta, eta, s_pn);
-    return 2.0 * pow(x, 1.5) / (M_PI * M);
+    return 2.0 * x * sqrt(x) / (M_PI * M);
 }
 
 CUDA_DEVICE
@@ -685,13 +687,12 @@ void SOBBHComputationGroup::sobbh_wdm_het_get_fstat_ll_wrap(
 // between CPU and GPU; CUDA_KERNEL launchers are guarded by __CUDACC__ and the
 // CPU branch of each wrap drives the same workers serially.
 //
-// NOTE: GB's gb_signal_het_* GPU branch is still a TODO/throw; the SOBBH port
-// goes one step further and provides an actual (untested-on-this-host) GPU
-// path -- block-per-binary, the per-binary math on THREAD_ZERO with working
+// NOTE: the GPU path of this port has never been run. It is
+// block-per-binary, the per-binary math on THREAD_ZERO with working
 // buffers in a launcher-allocated GLOBAL scratch arena (the per-binary
 // polyphase/bin-fold buffers exceed the shared-memory ceiling at realistic
-// grids, which is exactly why the GB version punted). The CPU path is the
-// validated reference; the GPU path mirrors it line-for-line via the macros.
+// grids). The CPU path is the validated reference; the GPU path mirrors it
+// line-for-line via the macros.
 // ============================================================================
 
 #ifndef N_PARAMS_MAX
@@ -1908,83 +1909,3 @@ void SOBBHComputationGroup::sobbh_signal_het_fill_global_in_kernel_wrap(
         N_sparse_fd, max_r);
 #endif
 }
-
-void SOBBHComputationGroup::sobbh_signal_het_get_ll_grad_in_kernel_wrap(
-    SOBBHTDIonTheFly *tdi_on_fly,
-    double *grad_out,
-    double *d_h_central, double *h_h_central,
-    cmplx  *c0_sparse_all,
-    cmplx  *A0_all, cmplx *A1_all, cmplx *B0_all, cmplx *B1_all,
-    double *wdm_window, int *n_sparse_local_arr,
-    double *params_cand_all, double *params_ref_all,
-    int    *data_index_all,
-    double *param_eps,
-    int     num_bin, int num_data,
-    int     nparams, int f0_idx, int fdot_idx,
-    int     Nf, int Nt, int Nf_active, int Nt_active,
-    int     Nt_layer, int N_sparse_t, int stride,
-    int     ind_min_t, int ind_min_f,
-    int     m_active_half_width,
-    double  layer_df, double dt,
-    double  T_obs, double t_start,
-    int     nchannels, int tdi_type,
-    int     N_sparse_fd, double tukey_alpha, double max_r)
-{
-    // Per-binary central differences. Each evaluation re-uses the single-binary
-    // get_ll_in_kernel path (which regenerates the FD for the perturbed params).
-    // B0nc/B1nc are left null here -> the gradient uses the complex bin-fold
-    // (matches the GB convention; project_real=0).
-    std::vector<double> params_priv((size_t) nparams);
-    for (int bin = 0; bin < num_bin; ++bin) {
-        int data_idx_local = data_index_all[bin];
-
-        for (int i = 0; i < nparams; ++i)
-            params_priv[i] = params_cand_all[(size_t) bin * nparams + i];
-
-        double d_h_C = 0.0, h_h_C = 0.0;
-        this->sobbh_signal_het_get_ll_in_kernel_wrap(
-            tdi_on_fly, &d_h_C, &h_h_C, c0_sparse_all,
-            A0_all, A1_all, B0_all, B1_all, nullptr, nullptr,
-            wdm_window, n_sparse_local_arr, params_priv.data(), params_ref_all,
-            &data_idx_local, 1, num_data, nparams, f0_idx, fdot_idx,
-            Nf, Nt, Nf_active, Nt_active, Nt_layer, N_sparse_t, stride,
-            ind_min_t, ind_min_f, m_active_half_width, layer_df, dt,
-            T_obs, t_start, nchannels, tdi_type, N_sparse_fd, tukey_alpha, max_r, 0);
-        d_h_central[bin] = d_h_C;
-        h_h_central[bin] = h_h_C;
-
-        for (int k = 0; k < nparams; ++k) {
-            const double eps = param_eps[k];
-            if (eps <= 0.0) { grad_out[(size_t) bin * nparams + k] = 0.0; continue; }
-            const double saved = params_priv[k];
-
-            double d_h_P = 0.0, h_h_P = 0.0, d_h_M = 0.0, h_h_M = 0.0;
-            params_priv[k] = saved + eps;
-            this->sobbh_signal_het_get_ll_in_kernel_wrap(
-                tdi_on_fly, &d_h_P, &h_h_P, c0_sparse_all,
-                A0_all, A1_all, B0_all, B1_all, nullptr, nullptr,
-                wdm_window, n_sparse_local_arr, params_priv.data(), params_ref_all,
-                &data_idx_local, 1, num_data, nparams, f0_idx, fdot_idx,
-                Nf, Nt, Nf_active, Nt_active, Nt_layer, N_sparse_t, stride,
-                ind_min_t, ind_min_f, m_active_half_width, layer_df, dt,
-                T_obs, t_start, nchannels, tdi_type, N_sparse_fd, tukey_alpha, max_r, 0);
-
-            params_priv[k] = saved - eps;
-            this->sobbh_signal_het_get_ll_in_kernel_wrap(
-                tdi_on_fly, &d_h_M, &h_h_M, c0_sparse_all,
-                A0_all, A1_all, B0_all, B1_all, nullptr, nullptr,
-                wdm_window, n_sparse_local_arr, params_priv.data(), params_ref_all,
-                &data_idx_local, 1, num_data, nparams, f0_idx, fdot_idx,
-                Nf, Nt, Nf_active, Nt_active, Nt_layer, N_sparse_t, stride,
-                ind_min_t, ind_min_f, m_active_half_width, layer_df, dt,
-                T_obs, t_start, nchannels, tdi_type, N_sparse_fd, tukey_alpha, max_r, 0);
-
-            params_priv[k] = saved;
-            const double ll_P = d_h_P - 0.5 * h_h_P;
-            const double ll_M = d_h_M - 0.5 * h_h_M;
-            grad_out[(size_t) bin * nparams + k] = (ll_P - ll_M) / (2.0 * eps);
-        }
-    }
-}
-
-

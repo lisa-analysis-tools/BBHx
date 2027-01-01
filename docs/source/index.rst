@@ -2,7 +2,15 @@
    :parser: myst_parser.sphinx_
 
 .. toctree::
-   :maxdepth: 4
+   :maxdepth: 1
+   :caption: Tutorials:
+
+   bbhx_tutorial
+   mbh_tdionfly_tutorial
+   sobbh_tutorial
+
+.. toctree::
+   :maxdepth: 2
    :caption: Documentation:
 
    user/main
@@ -16,9 +24,7 @@
    user/backends
 
 .. toctree::
-   :maxdepth: 4
-   :caption: Tutorials:
+   :maxdepth: 1
+   :caption: Contribute:
 
-   bbhx_tutorial
-   sobbh_tutorial
-   mbh_tdionfly_tutorial
+   general/todos

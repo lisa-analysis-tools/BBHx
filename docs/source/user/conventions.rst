@@ -56,8 +56,8 @@ Mass ratio
 the mass ratio ``q = m2 / m1 <= 1``, with ``m1`` the heavier body. The stock LISA
 Analysis Tools MBH sampling basis uses the inverse ratio ``Q = m1 / m2 >= 1``
 (``lisatools.globalfit.stock.erebor.transforms.mT_Q``). If ``m1 < m2``,
-:class:`~bbhx.waveformbuild.BBHWaveformFD` swaps the two bodies and their spins.
-This swap happens in place on ``np.ndarray`` inputs.
+:class:`~bbhx.waveformbuild.BBHWaveformFD` swaps the two bodies and their spins. Your
+arrays stay as they are.
 
 Reference frequency, phase and time (frequency-domain waveforms)
 ******************************************************************
@@ -86,17 +86,13 @@ Frames
   ecliptic. The LISA Analysis Tools MBH sky-mode move does this rotation before it calls
   them. :func:`~bbhx.utils.transform.mbh_sky_mode_transform` takes LISA-frame angles.
 - In the fast FD response (:class:`~bbhx.response.fastfdresponse.LISATDIResponse`, and so
-  :class:`~bbhx.waveformbuild.BBHWaveformFD`), ``lam`` / ``beta`` are used in two places:
-
-  - the transfer functions, together with the spacecraft positions of the orbit data;
-  - the orbital-delay phase, together with an analytic circular orbit in the ecliptic
-    plane.
-
-  The two agree only for ecliptic orbit data. The orbit files packaged with LISA
-  Analysis Tools (:class:`lisatools.detector.EqualArmlengthOrbits`,
-  :class:`lisatools.detector.ESAOrbits`) hold SSB-ecliptic positions, whatever their
-  ``frame`` label says. Mojito ``L1Orbits`` loaded with ``frame="icrs"`` hold ICRS
-  positions.
+  :class:`~bbhx.waveformbuild.BBHWaveformFD`), ``lam`` / ``beta`` are in the frame of the
+  orbit data. The orbit files packaged with LISA Analysis Tools
+  (:class:`lisatools.detector.EqualArmlengthOrbits`, :class:`lisatools.detector.ESAOrbits`)
+  are in ecliptic coordinates, unless you make them with ``frame="icrs"``. Mojito
+  ``L1Orbits`` hold ICRS positions, unless you load them with ``frame="ecliptic"``.
+- ``t_ref`` is the arrival time at the solar-system barycentre. The signal reaches LISA up
+  to about 500 s earlier or later, depending on the sky position.
 - The time-domain TDI-on-the-fly generators (:class:`~bbhx.mbhtdionfly.MBHTDIonFly`,
   :class:`~bbhx.sobbhtdionfly.SOBBHTDIonFly`, and LISA Analysis Tools'
   ``SOBBHTDIonTheFly``) read the sky angles in the frame of the orbit data. With ICRS
@@ -112,8 +108,8 @@ e.g. ``LISATDIResponse(orbits=ESAOrbits(force_backend="cpu"), force_backend="cpu
 backend resolution, which can pick a different flavor and then fails the flavor check.
 
 The fast FD response builds TDI with the constant armlength ``orbits.armlength``.
-``tdi2=True`` applies the equal-armlength TDI 1 to TDI 2 conversion to the A, E, T
-channels only; it has no effect for ``TDItag="XYZ"``. The time-domain TDI-on-the-fly
+``tdi2=True`` applies the equal-armlength conversion from TDI 1 to TDI 2, for A, E, T and
+for X, Y, Z. The time-domain TDI-on-the-fly
 generators take the TDI generation from their
 :class:`lisatools.response.tdiconfig.TDIConfig` (e.g. ``TDIConfig("2nd generation")``).
 

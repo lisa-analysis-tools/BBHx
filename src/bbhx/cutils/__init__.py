@@ -27,16 +27,19 @@ this composition.
 """
 
 from __future__ import annotations
+import logging
 
 import dataclasses
 import typing
 
 from gpubackendtools.exceptions import *
 from gpubackendtools.gpubackendtools import (
+    BackendUnavailableException,  # the class that the registry catches
     CpuBackend,
     Cuda11xBackend,
     Cuda12xBackend,
     Cuda13xBackend,
+    MissingDependencies,
 )
 from lisatools.cutils import (
     LISAToolsBackend,
@@ -285,6 +288,31 @@ def _bbhx_methods_from_cbbhx(_cbbhx, *, gpu: bool):
     return methods
 
 
+def _check_header_version(own, lat):
+    """Refuse a lisatools whose C++ headers are not those that this package was compiled with.
+
+    The two exchange C++ objects, so another layout would give wrong numbers or a crash. A module
+    without the number was built before there was one, and is not checked.
+
+    Args:
+        own (module): ``bbhx_backend_<flavor>.cbbhx``.
+        lat (module): ``lisatools_backend_<flavor>.pycppdetector``.
+
+    Raises:
+        BackendUnavailableException: If both have a number and they differ.
+    """
+    numbers = [getattr(m, "LISATOOLS_HEADER_ABI_VERSION", None) for m in (own, lat)]
+    if None not in numbers and numbers[0] != numbers[1]:
+        message = (
+            "bbhx was compiled with version {} of the C++ headers of lisatools, and the installed "
+            "lisatools has version {}. Install versions of bbhx and lisaanalysistools that were "
+            "released together, or build bbhx again.".format(*numbers)
+        )
+        # not only raised: without a backend by name, the next one is taken without a word
+        logging.getLogger(__name__).warning(message)
+        raise BackendUnavailableException(message)
+
+
 # --- concrete backends ---------------------------------------------------
 
 
@@ -323,6 +351,7 @@ class BBHxCpuBackend(CpuBackend, BBHxBackend):
             import lisatools_backend_cpu.pycppdetector
         except (ModuleNotFoundError, ImportError) as e:
             raise BackendUnavailableException("'cpu' backend could not be imported.") from e
+        _check_header_version(bbhx_backend_cpu.cbbhx, lisatools_backend_cpu.pycppdetector)
 
         numpy = BBHxCpuBackend.check_numpy()
         return BBHxBackendMethods(
@@ -343,8 +372,8 @@ def _make_cuda_loader(flavor):
         callable: Zero-argument loader that imports ``bbhx_backend_<flavor>.cbbhx``,
         ``gbt_backend_<flavor>.interp`` and ``lisatools_backend_<flavor>.pycppdetector`` and
         returns a :class:`BBHxBackendMethods` with ``xp=cupy``. It raises
-        ``BackendUnavailableException`` when a native module is missing; the missing-``cupy``
-        branch names ``MissingDependencies``, which this module does not import.
+        ``BackendUnavailableException`` when a native module is missing, and
+        ``MissingDependencies`` when ``cupy`` is.
     """
 
     def _loader() -> BBHxBackendMethods:
@@ -360,6 +389,7 @@ def _make_cuda_loader(flavor):
             raise BackendUnavailableException(
                 f"'{flavor}' backend could not be imported."
             ) from e
+        _check_header_version(bb_mod, lat_mod)
 
         try:
             import cupy

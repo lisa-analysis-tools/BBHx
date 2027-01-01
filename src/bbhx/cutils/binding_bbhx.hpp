@@ -22,6 +22,7 @@
 // x array against GBT's generic ninterps-flat solver, so the local
 // copy was deleted. GBT's headers come in via the ${GBT_CUTILS}
 // include path on the cbbhx targets.
+#include <cstdint>
 #include "Interpolate.hh"       // GBT: interpolate, fit_cubic_spline_thomas,
                                  // eval_wrap, + #includes InterpolateDevice.hh
                                  // (CubicSpline class for CubicSplineWrap)
@@ -248,7 +249,7 @@ class BBHxComputationWrap : public ReturnPointerBase {
         array_type<std::complex<double>> h_h,
         array_type<std::complex<double>> dataChannels,
         array_type<double> noise_weight_times_df,
-        array_type<long> templateChannels_ptrs,
+        array_type<int64_t> templateChannels_ptrs,
         array_type<int> inds_start,
         array_type<int> ind_lengths,
         int data_stream_length, int numBinAll, int nChannels, int device)
@@ -333,14 +334,14 @@ class BBHxComputationWrap : public ReturnPointerBase {
     // ---- WaveformBuild.hh wrappers (migrated from bbhwaveformbuild.pyx) ----
 
     void InterpTDI_wrap(
-        array_type<long> templateChannels_ptrs,
+        array_type<int64_t> templateChannels_ptrs,
         array_type<double> dataFreqs,
         array_type<double> freqs,
         array_type<double> propArrays,
         array_type<double> c1, array_type<double> c2, array_type<double> c3,
         array_type<double> t_start, array_type<double> t_end,
         int length, int data_length, int numBinAll, int numModes,
-        array_type<long> inds_ptrs,
+        array_type<int64_t> inds_ptrs,
         array_type<int> inds_start,
         array_type<int> ind_lengths)
     {
@@ -457,7 +458,7 @@ class BBHxComputationWrap : public ReturnPointerBase {
         array_type<double> c1, array_type<double> c2, array_type<double> c3,
         array_type<double> t_start, array_type<double> t_end,
         int length, int data_length, int numBinAll, int numModes,
-        array_type<long> inds_ptrs,
+        array_type<int64_t> inds_ptrs,
         array_type<int> inds_start,
         array_type<int> ind_lengths,
         double df,
@@ -715,32 +716,6 @@ class SOBBHComputationGroupWrap: public SOBBHComputationGroup, public ReturnPoin
         double layer_df, double dt,
         double T_obs, double t_start,
         int nchannels,
-        int N_sparse_fd, double tukey_alpha, double max_r);
-
-    void sobbh_signal_het_get_ll_grad_in_kernel(
-        SOBBHTDIonTheFlyWrap *tdi_wrap,
-        array_type<double> grad_out,
-        array_type<double> d_h_central, array_type<double> h_h_central,
-        array_type<std::complex<double>> c0_sparse_all,
-        array_type<std::complex<double>> A0_all,
-        array_type<std::complex<double>> A1_all,
-        array_type<std::complex<double>> B0_all,
-        array_type<std::complex<double>> B1_all,
-        array_type<double> wdm_window,
-        array_type<int> n_sparse_local_arr,
-        array_type<double> params_cand_all,
-        array_type<double> params_ref_all,
-        array_type<int> data_index_all,
-        array_type<double> param_eps,
-        int num_bin, int num_data,
-        int nparams, int f0_idx, int fdot_idx,
-        int Nf, int Nt, int Nf_active, int Nt_active,
-        int Nt_layer, int N_sparse_t, int stride,
-        int ind_min_t, int ind_min_f,
-        int m_active_half_width,
-        double layer_df, double dt,
-        double T_obs, double t_start,
-        int nchannels, int tdi_type,
         int N_sparse_fd, double tukey_alpha, double max_r);
 };
 

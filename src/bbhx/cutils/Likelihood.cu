@@ -1,6 +1,9 @@
 #include "global.h"
 #include "constants.h"
 #include "Likelihood.hh"
+#include <vector>
+#include <stdexcept>
+#include <string>
 
 #ifdef __CUDACC__
 #include "cuComplex.h"
@@ -372,7 +375,7 @@ void hdynLikelihood(cmplx* likeOut1, cmplx* likeOut2,
         for (int channel = 0; channel < nChannels; channel += 1)
         {
             prevFreq = 0.0;
-            for (int jj = 0; jj < data_length - 1; jj += 1)
+            for (int jj = 0; jj < data_length; jj += 1)
             {
                 A0 = dataConstants[(0 * nChannels + channel) * data_length + jj];
                 A1 = dataConstants[(1 * nChannels + channel) * data_length + jj];
@@ -607,7 +610,18 @@ void noiseweight_template(cmplx* templateChannels, double* noise_weight_times_df
 // compute the likelihood directly
 // different for CPU and GPU cause of streams
 #ifdef __CUDACC__
-void direct_like(cmplx* d_h, cmplx* h_h, cmplx* dataChannels, double* noise_weight_times_df, long* templateChannels_ptrs, int* inds_start, int* ind_lengths, int data_stream_length, int numBinAll, int nChannels, int device)
+// Throws; the Python bindings turn that into a RuntimeError. A failure used to end the
+// process with the exit code of a success.
+static void check_cublas(cublasStatus_t stat, const char *what)
+{
+    if (stat != CUBLAS_STATUS_SUCCESS)
+    {
+        throw std::runtime_error(std::string("cuBLAS: ") + what + " failed with status " +
+                                 std::to_string(static_cast<int>(stat)));
+    }
+}
+
+void direct_like(cmplx* d_h, cmplx* h_h, cmplx* dataChannels, double* noise_weight_times_df, int64_t* templateChannels_ptrs, int* inds_start, int* ind_lengths, int data_stream_length, int numBinAll, int nChannels, int device)
 {
     // initialize everything
     cudaStream_t streams[numBinAll];
@@ -618,15 +632,9 @@ void direct_like(cmplx* d_h, cmplx* h_h, cmplx* dataChannels, double* noise_weig
 
     cudaSetDevice(device);
     cublasStatus_t stat = cublasCreate(&handle);
-    if (stat != CUBLAS_STATUS_SUCCESS)
-    {
-      printf ("CUBLAS initialization failed\n");
-      exit(0);
-    }
+    check_cublas(stat, "cublasCreate");
 
-    // omp over streams
-    // TODO: can cause errors
-    //#pragma omp parallel for
+    // One stream after the other: OpenMP over the streams caused errors.
     for (int bin_i = 0; bin_i < numBinAll; bin_i += 1)
     {
         // get information for this template
@@ -655,10 +663,7 @@ void direct_like(cmplx* d_h, cmplx* h_h, cmplx* dataChannels, double* noise_weig
                               (cuDoubleComplex*)&templateChannels[j * length_bin_i], 1,
                               &result_d_h[bin_i]);
             cudaStreamSynchronize(streams[bin_i]);
-            if (stat != CUBLAS_STATUS_SUCCESS)
-            {
-                exit(0);
-            }
+            check_cublas(stat, "<d|h>");
 
             temp_real = cuCreal(result_d_h[bin_i]);
             temp_imag = cuCimag(result_d_h[bin_i]);
@@ -672,10 +677,7 @@ void direct_like(cmplx* d_h, cmplx* h_h, cmplx* dataChannels, double* noise_weig
                               (cuDoubleComplex*)&templateChannels[j * length_bin_i], 1,
                               &result_h_h[bin_i]);
             cudaStreamSynchronize(streams[bin_i]);
-            if (stat != CUBLAS_STATUS_SUCCESS)
-            {
-                exit(0);
-            }
+            check_cublas(stat, "<h|h>");
 
             temp_real = cuCreal(result_h_h[bin_i]);
             temp_imag = cuCimag(result_h_h[bin_i]);
@@ -717,11 +719,11 @@ CUDA_CALLABLE_MEMBER void our_cblas_zdotc(
     *c = _out;
 }
 
-void direct_like(cmplx* d_h, cmplx* h_h, cmplx* dataChannels, double* noise_weight_times_df, long* templateChannels_ptrs, int* inds_start, int* ind_lengths, int data_stream_length, int numBinAll, int nChannels, int device)
+void direct_like(cmplx* d_h, cmplx* h_h, cmplx* dataChannels, double* noise_weight_times_df, int64_t* templateChannels_ptrs, int* inds_start, int* ind_lengths, int data_stream_length, int numBinAll, int nChannels, int device)
 {
 
-    cmplx result_d_h[numBinAll];
-    cmplx result_h_h[numBinAll];
+    std::vector<cmplx> result_d_h(numBinAll);
+    std::vector<cmplx> result_h_h(numBinAll);
 
     #pragma omp parallel for
     for (int bin_i = 0; bin_i < numBinAll; bin_i += 1)

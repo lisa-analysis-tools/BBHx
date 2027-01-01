@@ -28,12 +28,79 @@ The templates come from :class:`bbhx.waveformbuild.BBHWaveformFD` (or any genera
 the same call signature and output layout). Not used by the global-fit production runs.
 """
 
+import copy
+import warnings
+
 import numpy as np
 
+from .utils.citations import Cornish_Heterodyning, Rel_Bin_citation, katz_citations
 from .utils.constants import *
 from .utils.parallelbase import BBHxParallelModule
+from .waveformbuild import BBHWaveformFD
 
-from lisatools.sensitivity import SensitivityMatrix, AET1SensitivityMatrix
+from lisatools.domains import FDSettings
+from lisatools.sensitivity import AET1SensitivityMatrix, SensitivityMatrixBase
+from lisatools.utils.utility import asnumpy
+
+
+def _grid_of(freqs):
+    """The :class:`~lisatools.domains.FDSettings` whose active frequencies are ``freqs`` (on the host)."""
+    df = float(freqs[-1] - freqs[0]) / (len(freqs) - 1)
+    first, last = freqs[0] / df, freqs[-1] / df
+    if abs(first - round(first)) > 1e-3:
+        raise ValueError(
+            "data_freqs have to be multiples of their spacing, as the frequencies of a Fourier transform "
+            f"are. Here the first one is {first:.3f} times the spacing."
+        )
+    return FDSettings(
+        N=int(round(last)) + 1,  # from 0 on; the data may start higher
+        df=df,
+        # half a step further on each side, so that rounding loses no frequency
+        min_freq=float(freqs[0]) - 0.5 * df,
+        max_freq=float(freqs[-1]) + 0.5 * df,
+    )
+
+
+def _spectral_densities(noise, freqs):
+    """The spectral density of the noise in each channel at ``freqs``, a host array ``(channels, len(freqs))``.
+
+    ``noise`` is an array of that shape, or a noise matrix of lisatools. Where the matrix has no finite value, as at
+    the frequency 0, the density is infinite: such a frequency gets no weight.
+    """
+    if not isinstance(noise, SensitivityMatrixBase):
+        noise = np.asarray(asnumpy(noise))
+        if noise.ndim != 2 or noise.shape[1] != len(freqs):
+            raise ValueError(
+                f"The noise needs the shape (channels, frequencies), here (3, {len(freqs)}), with the spectral "
+                f"density of each channel. It has {noise.shape}. A noise matrix of lisatools works too."
+            )
+        if noise.size and np.nanmedian(noise.ravel()[:: max(1, noise.size // 1000)]) > 1e20:
+            raise ValueError("The noise has to be the spectral density, and this looks like its inverse, 1 / psd.")
+        return noise
+
+    if len(noise.channel_shape) != 1:
+        raise ValueError(
+            f"The noise matrix has the channels {tuple(noise.channel_shape)}. This likelihood takes channels with "
+            "independent noise, for example AET1SensitivityMatrix."
+        )
+    own = noise.basis_settings
+    if not (isinstance(own, FDSettings) and len(own.f_arr) == len(freqs)
+            and np.allclose(asnumpy(own.f_arr), freqs, rtol=1e-9, atol=0.0)):
+        if not getattr(noise, "can_redo", False):
+            raise ValueError("The noise matrix holds numbers on other frequencies than those of the data.")
+        noise = copy.deepcopy(noise)  # the caller's matrix stays as it is
+        noise.update_basis_settings(_grid_of(freqs))
+    density = asnumpy(noise[:])
+    return np.where(np.isfinite(density), density, np.inf)
+
+
+def _check_rows(template_gen, params):
+    """One row for each parameter: with the axes exchanged, the generator gets wrong numbers."""
+    if isinstance(template_gen, BBHWaveformFD) and len(params) != 12:
+        raise ValueError(
+            "params needs one row for each of the 12 parameters, and one column for each binary. Here the "
+            f"shape is {np.shape(params)}. If you have one row for each binary, pass params.T."
+        )
 
 
 class Likelihood(BBHxParallelModule):
@@ -66,8 +133,10 @@ class Likelihood(BBHxParallelModule):
         data_channels (xp.ndarray): Complex data stream, shape
             ``(nchannels, len(data_freqs))`` (3 channels with BBHx templates), NOT whitened.
             ``data_channels`` should be a numpy (cupy) array if running on the CPU (GPU).
-        psd (np.ndarray or cupy.ndarray): One-sided noise PSD :math:`S_n(f)`, shape
-            ``(nchannels, len(data_freqs))``; copied to the host.
+        psd (SensitivityMatrix, np.ndarray or cupy.ndarray): The noise. Either a noise matrix of
+            lisatools with independent channels, such as
+            :class:`~lisatools.sensitivity.AET1SensitivityMatrix`, which is evaluated at ``data_freqs``,
+            or the one-sided PSD :math:`S_n(f)` as an array, shape ``(nchannels, len(data_freqs))``.
         force_backend (str, optional): Backend name (``"cpu"``, ``"cuda12x"``, ``"cuda"``,
             ``"gpu"``, ...), see :class:`~bbhx.utils.parallelbase.BBHxParallelModule`.
             Default ``None`` picks the first available of ``cuda13x``, ``cuda12x``,
@@ -98,8 +167,13 @@ class Likelihood(BBHxParallelModule):
 
             from bbhx.likelihood import Likelihood
 
-            # wave_gen: a BBHWaveformFD; data_freqs (n,); data (3, n) A, E, T; psd (3, n)
-            like = Likelihood(wave_gen, data_freqs, data, psd, force_backend="cpu")
+            from lisatools.domains import FDSettings
+            from lisatools.sensitivity import AET1SensitivityMatrix
+
+            # wave_gen: a BBHWaveformFD; data_freqs (n,) evenly spaced; data (3, n) A, E, T
+            df = data_freqs[1] - data_freqs[0]
+            noise = AET1SensitivityMatrix(FDSettings(N=len(data_freqs) + 1, df=df), model="scirdv1")
+            like = Likelihood(wave_gen, data_freqs, data, noise, force_backend="cpu")
             # params: (12, num_bin_all) in BBHWaveformFD.__call__ order
             ll = like.get_ll(params, length=1024)
     """
@@ -123,19 +197,14 @@ class Likelihood(BBHxParallelModule):
         except AttributeError:
             data_freqs_cpu = data_freqs
 
-        # will not store psd or delta_f on GPU if being used
-        try:
-            psd = psd.get()
-        except AttributeError:
-            pass
-
-        self.psd = np.asarray(psd)
+        # psd and delta_f stay on the host
+        self.psd = _spectral_densities(psd, data_freqs_cpu)
         self.delta_f = np.zeros_like(self.psd)
         self.delta_f[:, 1:] = np.diff(data_freqs_cpu)
         self.delta_f[:, 0] = self.delta_f[:, 1]
 
         self.noise_factors = self.xp.asarray(
-            np.sqrt(1.0 / psd * self.delta_f)
+            np.sqrt(1.0 / self.psd * self.delta_f)
         ).flatten()
 
         # store and adjust data_channels
@@ -171,12 +240,7 @@ class Likelihood(BBHxParallelModule):
 
     @property
     def citation(self):
-        """Citation strings for this class.
-
-        Warning:
-            Raises ``NameError``: ``katz_citations`` is no longer defined in this module
-            (``bbhx.utils.citations`` was removed).
-        """
+        """str: BibTeX entries of the papers behind this class."""
         return katz_citations
 
     def get_ll(
@@ -225,6 +289,7 @@ class Likelihood(BBHxParallelModule):
         waveform_kwargs["direct"] = False
 
         # get information from waveform generators
+        _check_rows(self.waveform_gen, params)
         templateChannels, inds_start, ind_lengths = self.waveform_gen(
             *params, **waveform_kwargs
         )
@@ -311,9 +376,7 @@ class HeterodynedLikelihood(BBHxParallelModule):
     bins on each side of the reference band (clipped at the grid edges) are handled
     directly (no heterodyning) by :meth:`get_ll`; for a template whose ``Re <h|h>`` or
     ``Re <d|h>`` contribution from the outermost bin of that buffer exceeds ``0.001``, the
-    outer terms are set to ``-1e300``, which gives a log-likelihood of about ``-5e299``
-    without phase maximization but about ``+1.5e300`` with ``phase_maximize=True`` (the
-    absolute value of ``<d|h>`` flips the sign).
+    log-likelihood is set to about ``-5e299``, which rejects the template.
 
     This class has GPU capabilities.
 
@@ -321,9 +384,9 @@ class HeterodynedLikelihood(BBHxParallelModule):
         template_gen (obj): Waveform generator with the
             :class:`~bbhx.waveformbuild.BBHWaveformFD` call signature and output layout
             (it must expose ``num_bin_all``).
-        data_freqs (xp.ndarray): Frequencies for the data stream (Hz), 1D and evenly
-            spaced. ``data_freqs`` should be a numpy (cupy) array if running on the CPU
-            (GPU).
+        data_freqs (xp.ndarray): Frequencies for the data stream (Hz), 1D, evenly
+            spaced, and multiples of their spacing. ``data_freqs`` should be a numpy (cupy)
+            array if running on the CPU (GPU).
         data_channels (xp.ndarray): Complex data stream, shape ``(3, len(data_freqs))``
             (A, E, T matching ``sens_mat``). ``data_channels`` should be a numpy (cupy)
             array if running on the CPU (GPU).
@@ -340,7 +403,7 @@ class HeterodynedLikelihood(BBHxParallelModule):
             ``**waveform_kwargs`` setup in the ``self.get_ll`` method. However,
             if you include in this adjustment ``direct``, ``compress``, or ``squeeze``
             will still automatically be overwritten. The dict is modified in place.
-            Default ``{}``.
+            Default ``None``.
         reference_gen_kwargs (dict, optional): Keywords arguments for generating the
             reference template with ``template_gen``. It will automatically add/change
             ``fill``, ``compress``, and ``squeeze`` keyword arguments to ``True``.
@@ -348,13 +411,14 @@ class HeterodynedLikelihood(BBHxParallelModule):
             If ``length`` keyword argument is given and ``direct=False``, the
             waveform will be interpolated. If ``length`` and ``direct`` are not given,
             it will interpolate the signal with ``length=8096``. The dict is modified in
-            place. Default ``{}``. See the Warning on the interpolated reference.
-        sens_mat (SensitivityMatrix, optional): LISA Analysis Tools
-            :class:`~lisatools.sensitivity.SensitivityMatrix` with a 1D (uncorrelated)
-            channel layout, whose entries ``[0]``, ``[1]``, ``[2]`` are the PSDs of the three
-            data channels; it is re-evaluated on the data grid (``update_basis_settings``).
+            place. Default ``None``. See the Warning on the interpolated reference.
+        sens_mat (SensitivityMatrix or np.ndarray, optional): The noise. Either a noise matrix of
+            lisatools with independent channels, which is evaluated at ``data_freqs``, or the one-sided
+            PSD :math:`S_n(f)` as an array ``(3, len(data_freqs))``.
             Default ``None`` uses :class:`~lisatools.sensitivity.AET1SensitivityMatrix`
-            (the analytic equal-arm TDI 1.5 A/E/T PSDs, not the global-fit noise model).
+            (the analytic equal-arm TDI 1.5 A/E/T PSDs of the model ``"sangria"``, without the
+            galactic foreground). If your data have another noise, pass it: otherwise the
+            log-likelihood is wrong by the ratio of the two.
         outer_buffer (int, optional): Number of dense bins (split evenly below and above
             the reference band) handled directly in :meth:`get_ll`. Default ``1024``.
         force_backend (str, optional): Backend name (``"cpu"``, ``"cuda12x"``, ``"cuda"``,
@@ -389,25 +453,27 @@ class HeterodynedLikelihood(BBHxParallelModule):
         phase_maximize (bool): If ``True``, compute the phase-maximized
             log-Likelihood (and snr if ``return_extracted_snr==True``).
 
-    Warning:
-        With the default interpolated reference (``reference_gen_kwargs`` without
-        ``direct=True``), :class:`~bbhx.waveformbuild.BBHWaveformFD` returns the dense
-        reference with shape ``(1, 3, n)`` (``fill=True, combine=False`` ignores
-        ``squeeze``), while :meth:`init_heterodyne_info` indexes it as ``(3, n)``: the
-        band search then picks up channel indices instead of frequency indices, the
-        sparse grid collapses onto the first three data frequencies, and the setup fails
-        (``IndexError`` on CPU). Only a ``direct=True`` reference has the expected shape.
+    Note:
+        The ratio of template and reference is interpolated between the sparse
+        frequencies. For one mode it is smooth: the log-likelihood close to the reference
+        is good to 1e-3 with 128 points, and the error falls with the square of their
+        number. A template that is a sum of modes has a ratio that oscillates where two
+        modes are equally strong. There the error is 1 to 7 per cent with 128 points, and
+        with two modes still 0.3 per cent with 16384.
 
     Example:
         .. code-block:: python
 
             from bbhx.likelihood import HeterodynedLikelihood
 
+            from lisatools.domains import FDSettings
+            from lisatools.sensitivity import AET1SensitivityMatrix
+
             # wave_gen: a BBHWaveformFD; data_freqs (n,) evenly spaced; data (3, n) A, E, T
-            # direct=True reference: see the Warning on the default interpolated one
+            df = data_freqs[1] - data_freqs[0]
+            noise = AET1SensitivityMatrix(FDSettings(N=len(data_freqs) + 1, df=df), model="scirdv1")
             like_het = HeterodynedLikelihood(
-                wave_gen, data_freqs, data, reference_params, 128,
-                reference_gen_kwargs=dict(direct=True), force_backend="cpu",
+                wave_gen, data_freqs, data, reference_params, 128, sens_mat=noise, force_backend="cpu",
             )
             # params: (12, num_bin_all) in BBHWaveformFD.__call__ order
             ll = like_het.get_ll(params)
@@ -421,8 +487,8 @@ class HeterodynedLikelihood(BBHxParallelModule):
         data_channels,
         reference_template_params,
         length_f_het,
-        template_gen_kwargs={},
-        reference_gen_kwargs={},
+        template_gen_kwargs=None,
+        reference_gen_kwargs=None,
         sens_mat=None,
         outer_buffer=1024,
         force_backend=None,
@@ -455,28 +521,23 @@ class HeterodynedLikelihood(BBHxParallelModule):
 
     @property
     def sens_mat(self):
-        """Sensitivity matrix of the data channels (see the ``sens_mat`` argument).
+        """The noise of the data channels, as given (see the ``sens_mat`` argument).
 
-        Setting ``None`` stores a placeholder
-        :class:`~lisatools.sensitivity.AET1SensitivityMatrix` on a dummy
-        ``FDSettings(N=1001, df=1e-4)`` grid; :meth:`init_heterodyne_info` re-evaluates the
-        matrix on the data grid. Other values must be
-        :class:`~lisatools.sensitivity.SensitivityMatrix` instances (asserted).
+        With ``None`` it is an :class:`~lisatools.sensitivity.AET1SensitivityMatrix` on the frequencies
+        of the data. A new value counts from the next :meth:`init_heterodyne_info` on.
         """
         return self._sens_mat
 
     @sens_mat.setter
     def sens_mat(self, sens_mat):
         if sens_mat is None:
-            # Post-Phase-3 LAT refactor: SensitivityMatrix subclasses take
-            # a DomainSettingsBase, not a raw frequency array. This is a
-            # placeholder built only to satisfy the constructor; it is
-            # immediately overwritten downstream when the user supplies
-            # real psd data on the het grid (set_data path).
-            from lisatools.domains import FDSettings
-            _settings = FDSettings(N=1001, df=1e-4, min_freq=0.0, max_freq=1e-1)
-            sens_mat = AET1SensitivityMatrix(_settings)
-        assert isinstance(sens_mat, SensitivityMatrix)
+            warnings.warn(
+                "No sens_mat given: the likelihood takes the equal-arm noise of the model 'sangria', without the "
+                "galactic foreground. If your data have another noise, the log-likelihood is wrong by the ratio of the "
+                "two. See the example in the documentation of HeterodynedLikelihood.",
+                stacklevel=3,
+            )
+            sens_mat = AET1SensitivityMatrix(_grid_of(asnumpy(self.f_dense)))
         self._sens_mat = sens_mat
 
     @property
@@ -491,19 +552,14 @@ class HeterodynedLikelihood(BBHxParallelModule):
 
     @property
     def citation(self):
-        """Citation strings for this class.
-
-        Warning:
-            Raises ``NameError``: the citation strings (``katz_citations``, ...) are no
-            longer defined in this module (``bbhx.utils.citations`` was removed).
-        """
+        """str: BibTeX entries of the papers behind this class."""
         return katz_citations + Cornish_Heterodyning + Rel_Bin_citation
 
     def init_heterodyne_info(
         self,
         reference_template_params,
-        template_gen_kwargs={},
-        reference_gen_kwargs={},
+        template_gen_kwargs=None,
+        reference_gen_kwargs=None,
     ):
         """Prepare all information for Heterodyning.
 
@@ -526,7 +582,7 @@ class HeterodynedLikelihood(BBHxParallelModule):
                 ``**waveform_kwargs`` setup in the ``self.get_ll`` method. However,
                 if you include in this adjustment ``direct``, ``compress``, or ``squeeze``
                 will still automatically be overwritten. Modified in place and stored as
-                ``self.template_gen_kwargs``. Default ``{}``.
+                ``self.template_gen_kwargs``. Default ``None``.
             reference_gen_kwargs (dict, optional): Keywords arguments for generating the
                 reference template with ``template_gen``. It will automatically add/change
                 ``fill``, ``compress``, and ``squeeze`` keyword arguments to ``True``.
@@ -534,13 +590,16 @@ class HeterodynedLikelihood(BBHxParallelModule):
                 If ``length`` keyword argument is given and ``direct=False``, the
                 waveform will be interpolated. If ``length`` and ``direct`` are not given,
                 it will interpolate the signal with ``length=8096``. Modified in place.
-                Default ``{}``.
+                Default ``None``.
 
         Raises:
             AssertionError: The reference band holds no more than ``length_f_het`` data
-                frequencies, or it starts at data index 1 / ends at index ``n - 2``
-                (degenerate outer buffer).
+                frequencies.
+            ValueError: The data frequencies are not multiples of their spacing.
         """
+
+        template_gen_kwargs = {} if template_gen_kwargs is None else template_gen_kwargs
+        reference_gen_kwargs = {} if reference_gen_kwargs is None else reference_gen_kwargs
 
         # add the necessary kwargs for the initial template generation process.
         template_gen_kwargs["squeeze"] = True
@@ -575,7 +634,10 @@ class HeterodynedLikelihood(BBHxParallelModule):
         self.reference_gen_kwargs = reference_gen_kwargs
         
         # generate dense reference template
-        h0 = self.template_gen(*reference_template_params, freqs=self.f_dense, **reference_gen_kwargs)  # [0]
+        h0 = self.template_gen(*reference_template_params, freqs=self.f_dense, **reference_gen_kwargs)
+        # An interpolated reference comes with a leading axis for the binaries, a direct one
+        # without it.
+        h0 = h0.reshape((3, self.f_dense.shape[0]))
 
         # generate sparse reference template
         # h0_temp = self.template_gen(
@@ -591,13 +653,14 @@ class HeterodynedLikelihood(BBHxParallelModule):
         if min_freq_ind_lower < 0:
             min_freq_ind_lower = 0
         max_freq_ind_lower = inds_freq_keep[0] - 1
-        assert min_freq_ind_lower != max_freq_ind_lower
 
         min_freq_ind_upper = inds_freq_keep[-1] + 1
         max_freq_ind_upper = inds_freq_keep[-1] + (self.half_buffer + 1)
         if max_freq_ind_upper > self.f_dense.shape[0] - 1:
             max_freq_ind_upper = self.f_dense.shape[0] - 1
-        assert min_freq_ind_upper != max_freq_ind_upper
+
+        # Where the buffer ends and the data go on, a template may reach beyond it (see get_ll)
+        self.buffer_ends = (bool(min_freq_ind_lower > 0), bool(max_freq_ind_upper < self.f_dense.shape[0] - 1))
 
         self.outer_inds = self.xp.concatenate([self.xp.arange(self.f_dense.shape[0])[min_freq_ind_lower:max_freq_ind_lower + 1], self.xp.arange(self.f_dense.shape[0])[min_freq_ind_upper:max_freq_ind_upper + 1]]) 
         self.outer_freqs = self.xp.concatenate([self.f_dense[min_freq_ind_lower:max_freq_ind_lower + 1], self.f_dense[min_freq_ind_upper:max_freq_ind_upper + 1]]) 
@@ -620,10 +683,6 @@ class HeterodynedLikelihood(BBHxParallelModule):
         # find which frequencies in the dense array in contained in the sparse array
         # inds = (self.f_dense >= freqs[0]) & (self.f_dense <= freqs[-1])
 
-        self.h0_outer = self.template_gen(
-            *reference_template_params, freqs=self.outer_freqs, **reference_gen_kwargs
-        )[0]
-
         # narrow the dense arrays to these indices
         self.f_dense = self.f_dense  # [inds]
         self.d = self.d  # [:, inds]
@@ -631,35 +690,21 @@ class HeterodynedLikelihood(BBHxParallelModule):
         h0 = h0  # [:, inds]
 
         # find which sparse array bins the dense frequencies fit into
-        bins = self.xp.searchsorted(freqs, self.f_dense, "right") - 1
+        # The reference is zero outside the sparse grid, so the points there add nothing and
+        # any bin will do. The last point of the grid belongs to the last bin.
+        bins = self.xp.clip(
+            self.xp.searchsorted(freqs, self.f_dense, "right") - 1,
+            0,
+            self.length_f_het - 2,
+        )
 
         # get frequency at middle of the bin
         f_m = (freqs[1:] + freqs[:-1]) / 2
 
         df = self.f_dense[1] - self.f_dense[0]
         self.df = df
-        # should be on CPU for sensitivity computation
-        try:
-            f_n_host = self.f_dense.get()
-        except AttributeError:
-            f_n_host = self.f_dense
-
-        # Post-Phase-3 LAT refactor: SensitivityMatrix.update_frequency_arr
-        # became SensitivityMatrix.update_basis_settings, which takes a
-        # DomainSettingsBase. Wrap f_n_host in an FDSettings that covers
-        # the same active band.
-        from lisatools.domains import FDSettings
-        _df_dense = float(f_n_host[1] - f_n_host[0])
-        _fd_settings_dense = FDSettings(
-            N=len(f_n_host) + 1,  # +1 to account for the DC bin
-            df=_df_dense,
-            min_freq=float(f_n_host[0]),
-            max_freq=float(f_n_host[-1]),
-        )
-        self.sens_mat.update_basis_settings(_fd_settings_dense)
-
-        # compute sensitivity at dense frequencies
-        S_n = self.xp.asarray([self.sens_mat[0], self.sens_mat[1], self.sens_mat[2]])
+        # the noise at the frequencies of the data, computed on the host
+        S_n = self.xp.asarray(_spectral_densities(self.sens_mat, asnumpy(self.f_dense)))
         self.S_n_outer = S_n[:, self.outer_inds].copy()
 
         # compute the individual frequency contributions to A0, A1 (see paper)
@@ -676,11 +721,8 @@ class HeterodynedLikelihood(BBHxParallelModule):
         B0_in = self.xp.zeros_like(A0_in)
         B1_in = self.xp.zeros_like(A0_in)
 
-        for ind in self.xp.unique(bins[:-1]):
+        for ind in self.xp.unique(bins):
             inds_keep = bins == ind
-
-            # TODO: check this
-            inds_keep[-1] = False
 
             # +1 allows for zero as the first entry (for C compatibility)
             A0_in[:, ind + 1] = self.xp.sum(A0_flat[:, inds_keep], axis=1)
@@ -773,6 +815,7 @@ class HeterodynedLikelihood(BBHxParallelModule):
         waveform_kwargs["freqs"] = self.freqs
 
         # compute the new sparse template
+        _check_rows(self.template_gen, params)
         self.h_sparse = self.template_gen(*params, **waveform_kwargs)
 
         # compute complex residual
@@ -800,34 +843,34 @@ class HeterodynedLikelihood(BBHxParallelModule):
             3,
         )
 
-                # need to add any contributions to d_h and h_h outside of the heterodyne in the buffer area
-        outer_freqs = self.outer_freqs
-        waveform_kwargs["freqs"] = outer_freqs
-        waveform_kwargs_tmp = waveform_kwargs.copy()
-        # waveform_kwargs_tmp["direct"] = False
+        # need to add any contributions to d_h and h_h outside of the heterodyne in the buffer area
+        if len(self.outer_freqs) == 0:
+            # the data begin and end inside the signal: there is nothing outside
+            self.outer_h_h = self.outer_d_h = 0.0
+        else:
+            waveform_kwargs["freqs"] = self.outer_freqs
+            waveform_kwargs_tmp = waveform_kwargs.copy()
+            # waveform_kwargs_tmp["direct"] = False
 
-        # TODO: maybe don't do this direct?
-        self.h_outer = self.template_gen(*params, **waveform_kwargs_tmp)
+            self.h_outer = self.template_gen(*params, **waveform_kwargs_tmp)
 
-        # TODO: trapz?
-        # if self.xp.any(self.h_outer):
-        #     breakpoint()
+            self.outer_h_h = 4 * self.df * self.xp.sum((self.h_outer.conj() * self.h_outer) / self.S_n_outer, axis=(-1, -2))
+            self.outer_d_h = 4 * self.df * self.xp.sum((self.h_outer.conj() * self.d_outer) / self.S_n_outer, axis=(-1, -2))
 
-        self.outer_h_h = 4 * self.df * self.xp.sum((self.h_outer.conj() * self.h_outer) / self.S_n_outer, axis=(-1, -2))
-        self.outer_d_h = 4 * self.df * self.xp.sum((self.h_outer.conj() * self.d_outer) / self.S_n_outer, axis=(-1, -2))
-        
-        tmp_outer_lower_edge_h_h = 4 * self.df * self.xp.sum((self.h_outer[:, :, 0].conj() * self.h_outer[:, :, 0]) / self.S_n_outer[None, :, 0], axis=-1)
-        tmp_outer_lower_edge_d_h = 4 * self.df * self.xp.sum((self.h_outer[:, :, 0].conj() * self.d_outer[None, :, 0]) / self.S_n_outer[None, :, 0], axis=-1)
-        
-        tmp_outer_upper_edge_h_h = 4 * self.df * self.xp.sum((self.h_outer[:, :, -1].conj() * self.h_outer[:, :, -1]) / self.S_n_outer[None, :, -1], axis=-1)
-        tmp_outer_upper_edge_d_h = 4 * self.df * self.xp.sum((self.h_outer[:, :, -1].conj() * self.d_outer[None, :, -1]) / self.S_n_outer[None, :, -1], axis=-1)
-        
-        fix = (tmp_outer_lower_edge_h_h.real > 0.001) | (tmp_outer_upper_edge_h_h.real > 0.001) | (tmp_outer_lower_edge_d_h.real > 0.001) | (tmp_outer_upper_edge_d_h.real > 0.001)
-        if self.xp.any(fix):
-            # TODO: need to look at this further and relate to the buffer
-            self.outer_h_h[fix] = -1e300
-            self.outer_d_h[fix] = -1e300
-            
+            for edge, ends in zip((0, -1), self.buffer_ends):
+                if not ends:
+                    continue
+                h, d = self.h_outer[:, :, edge], self.d_outer[None, :, edge]
+                weight = 4 * self.df / self.S_n_outer[None, :, edge]
+                edge_h_h = self.xp.sum(h.conj() * h * weight, axis=-1).real
+                edge_d_h = self.xp.sum(h.conj() * d * weight, axis=-1).real
+                # The template reaches beyond the buffer: reject it. The log-likelihood is
+                # -5e299, with and without phase maximization. For the threshold see
+                # docs/source/general/todos.rst
+                fix = (edge_h_h > 0.001) | (edge_d_h > 0.001)
+                self.outer_h_h[fix] = 1e300
+                self.outer_d_h[fix] = 0.0
+
         self.total_h_h = self.hdyn_h_h + self.outer_h_h
         self.total_d_h = self.hdyn_d_h + self.outer_d_h
 
@@ -931,13 +974,13 @@ class NewHeterodynedLikelihood(BBHxParallelModule):
             (cast to ``int32``). Default ``None`` means all 0.
         template_gen_kwargs (dict, optional): Keyword arguments for the sparse templates;
             ``direct=True``, ``compress=True`` and ``squeeze=False`` are forced. Modified
-            in place. Default ``{}``.
+            in place. Default ``None``.
         reference_gen_kwargs (dict, optional): Keyword arguments for the dense references;
             ``fill=True``, ``compress=True`` and ``squeeze=False`` are forced, and
             ``direct`` becomes ``False`` (with ``length`` defaulting to ``8096``) unless
-            ``direct=True`` is given. Modified in place. Default ``{}``.
-        noise_kwargs_AE (dict, optional): Accepted and ignored. Default ``{}``.
-        noise_kwargs_T (dict, optional): Accepted and ignored. Default ``{}``.
+            ``direct=True`` is given. Modified in place. Default ``None``.
+        noise_kwargs_AE (dict, optional): Accepted and ignored. Default ``None``.
+        noise_kwargs_T (dict, optional): Accepted and ignored. Default ``None``.
         force_backend (str, optional): Backend name; must resolve to a CUDA backend
             (``"cuda13x"``, ``"cuda"``, ...), see
             :class:`~bbhx.utils.parallelbase.BBHxParallelModule`. Must be given: this
@@ -987,10 +1030,10 @@ class NewHeterodynedLikelihood(BBHxParallelModule):
         length_f_het,
         data_index=None, 
         noise_index=None,
-        template_gen_kwargs={},
-        reference_gen_kwargs={},
-        noise_kwargs_AE={},
-        noise_kwargs_T={},
+        template_gen_kwargs=None,
+        reference_gen_kwargs=None,
+        noise_kwargs_AE=None,
+        noise_kwargs_T=None,
         force_backend=None,
     ):
 
@@ -1015,12 +1058,7 @@ class NewHeterodynedLikelihood(BBHxParallelModule):
 
     @property
     def citation(self):
-        """Citation strings for this class.
-
-        Warning:
-            Raises ``NameError``: the citation strings (``katz_citations``, ...) are no
-            longer defined in this module (``bbhx.utils.citations`` was removed).
-        """
+        """str: BibTeX entries of the papers behind this class."""
         return katz_citations + Cornish_Heterodyning + Rel_Bin_citation
 
     @property
@@ -1041,8 +1079,8 @@ class NewHeterodynedLikelihood(BBHxParallelModule):
     def init_heterodyne_info(
         self,
         reference_template_params,
-        template_gen_kwargs={},
-        reference_gen_kwargs={},
+        template_gen_kwargs=None,
+        reference_gen_kwargs=None,
         data_index=None, 
         noise_index=None,
     ):
@@ -1060,12 +1098,12 @@ class NewHeterodynedLikelihood(BBHxParallelModule):
             template_gen_kwargs (dict, optional): Keyword arguments for the sparse
                 templates; ``squeeze=False``, ``compress=True`` and ``direct=True`` are
                 forced. Modified in place and stored as ``self.template_gen_kwargs``.
-                Default ``{}``.
+                Default ``None``.
             reference_gen_kwargs (dict, optional): Keyword arguments for the dense
                 references; ``squeeze=False``, ``compress=True`` and ``fill=True`` are
                 forced; ``direct`` becomes ``False`` (with ``length`` defaulting to
                 ``8096``) unless ``direct=True`` is given. Modified in place. Default
-                ``{}``.
+                ``None``.
             data_index (xp.ndarray, optional): ``int32`` data set of each reference.
                 Default ``None`` means all 0.
             noise_index (xp.ndarray, optional): PSD set of each reference (cast to
@@ -1074,17 +1112,13 @@ class NewHeterodynedLikelihood(BBHxParallelModule):
         Raises:
             AssertionError: Index arrays of the wrong length (or a non-``int32``
                 ``data_index``), or inconsistent sparse-bin bookkeeping.
-
-        Warning:
-            A sparse-bin index above ``length_f_het`` but below ``1e4`` triggers a
-            ``breakpoint()`` (debugger stop) left in the code.
+            ValueError: A sparse-bin index above ``length_f_het`` but below ``1e4``.
         """
 
-        # TODO: need this?
-        # if self.backend.uses_cupy:
-        #     self.xp.cuda.runtime.setDevice(self.gpu)
-            
         reference_template_params = np.atleast_2d(reference_template_params)
+        template_gen_kwargs = {} if template_gen_kwargs is None else template_gen_kwargs
+        reference_gen_kwargs = {} if reference_gen_kwargs is None else reference_gen_kwargs
+
         # add the necessary kwargs for the initial template generation process.
         template_gen_kwargs["squeeze"] = False
         template_gen_kwargs["compress"] = True
@@ -1162,7 +1196,9 @@ class NewHeterodynedLikelihood(BBHxParallelModule):
         het_bin_ind = uni_special_bins - binary_ind * int(1e6)
 
         if np.any((het_bin_ind > self.length_f_het) & (het_bin_ind < int(1e4))):
-            breakpoint()
+            raise ValueError(
+                "Some data frequencies lie above the sparse frequencies of their binary."
+            )
 
         het_bin_ind[het_bin_ind > int(1e4)] = -1
         binary_ind[het_bin_ind == -1] = -1

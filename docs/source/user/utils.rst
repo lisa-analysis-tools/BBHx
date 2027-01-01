@@ -15,9 +15,8 @@ Interpolation Utilities
     :inherited-members:
 
 .. note::
-   ``CubicSplineInterpolant`` moved to ``gpubackendtools.interpolate``
-   at the BBHx GBT-dedup (2026-06-05). The old
-   ``bbhx.utils.interpolate`` module no longer exists.
+   ``CubicSplineInterpolant`` is in ``gpubackendtools.interpolate`` since version 2.0. Before,
+   it was in ``bbhx.utils.interpolate``.
 
 Useful Transformation Functions
 ********************************
@@ -34,13 +33,3 @@ be rotated to the ecliptic first (see :doc:`conventions`).
     :inherited-members:
 
 Constants are documented in :doc:`constants`.
-
-Legacy pointer helpers
-***********************
-
-These helpers come from the old Cython build. BBHx no longer uses them: its native code is
-bound with nanobind and takes arrays directly. The maintained copies are in
-``gpubackendtools.pointeradjust``.
-
-.. automodule:: bbhx.utils.utility
-    :members:

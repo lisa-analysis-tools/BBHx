@@ -266,6 +266,15 @@ class WaveformTest(unittest.TestCase):
         self.assertTrue(np.all(~np.isnan(ll)))
 
     def test_het_likelihood(self):
+        # One mode: the template ratio is smooth, and 128 points are enough.
+        self._check_het_likelihood([(2, 2)], rtol=3e-3)
+        # A sum of modes: the ratio oscillates where two modes are equally strong, and the
+        # interpolation loses a few per cent. See the note in HeterodynedLikelihood.
+        self._check_het_likelihood(
+            [(2, 2), (2, 1), (3, 3), (3, 2), (4, 4), (4, 3)], rtol=0.1
+        )
+
+    def _check_het_likelihood(self, modes, rtol):
 
         orbits = EqualArmlengthOrbits(force_backend=force_backend)
         orbits.configure(linear_interp_setup=True)
@@ -298,7 +307,6 @@ class WaveformTest(unittest.TestCase):
         data_freqs = xp.fft.rfftfreq(n, dt)[1:]  # remove DC
 
         # frequencies to interpolate to
-        modes = [(2, 2), (2, 1), (3, 3), (3, 2), (4, 4), (4, 3)]
         waveform_kwargs = dict(
             modes=modes, direct=False, fill=True, squeeze=True, length=1024
         )
@@ -362,7 +370,7 @@ class WaveformTest(unittest.TestCase):
         )
 
         # change masses for test
-        params_in[:, 0] *= 1 + 1e-4 * np.random.randn(num_bins)
+        params_in[:, 0] *= 1 + 1e-4 * np.linspace(-2, 2, num_bins)
 
         # get_ll and not __call__ to work with lisatools
         ll = like.get_ll(params_in.T, **waveform_kwargs)
@@ -383,10 +391,29 @@ class WaveformTest(unittest.TestCase):
             data_channels,
             reference_params,
             length_f_het,
+            template_gen_kwargs=dict(modes=modes),
+            reference_gen_kwargs=dict(modes=modes),
             force_backend=force_backend,
         )
 
         # get_ll and not __call__ to work with lisatools
         ll_het = like_het.get_ll(params_in.T, **waveform_kwargs)
 
-        self.assertTrue(np.all(~np.isnan(ll)))
+        self.assertTrue(np.all(~np.isnan(ll_het)))
+
+        # At the reference point the template ratio is one, so the binned sums must give
+        # back the inner products of the reference with every frequency counted once.
+        at_reference = like_het.get_ll(reference_params, **waveform_kwargs)
+        for total, reference in (
+            (like_het.total_d_h, like_het.reference_d_h),
+            (like_het.total_h_h, like_het.reference_h_h),
+        ):
+            np.testing.assert_allclose(
+                float(total[0].real), float(reference), rtol=1e-10
+            )
+        np.testing.assert_allclose(
+            float(at_reference[0]), float(like_het.reference_ll), atol=1e-6
+        )
+
+        # Nearby, it must follow the direct likelihood.
+        np.testing.assert_allclose(ll_het, ll, rtol=rtol)

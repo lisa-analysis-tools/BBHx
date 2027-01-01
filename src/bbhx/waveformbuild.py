@@ -26,26 +26,24 @@ channels of PhenomHM / PhenomD signals. Its templates feed
 
 The global-fit production runs import this module (through
 ``lisatools.sources.bbh.waveform``) but do not evaluate it: their MBH waveform is phentax
-plus the LISA Analysis Tools response. Importing the module prints ``No CuPy`` when ``cupy``
-is not installed.
+plus the LISA Analysis Tools response.
 """
 
 import numpy as np
 import warnings
-
-# import gpu stuff
-try:
-    import cupy as cp
-
-except (ImportError, ModuleNotFoundError) as e:
-    print("No CuPy")
 
 from .waveforms.phenomhm import PhenomHMAmpPhase
 from .response.fastfdresponse import LISATDIResponse
 from .utils.transform import tSSBfromLframe, tLfromSSBframe
 from gpubackendtools.interpolate import CubicSplineInterpolant
 from .utils.constants import *
-# from .utils.citations import *
+from .utils.citations import (
+    katz_citations,
+    marsat_1,
+    marsat_2,
+    phenomd_citations,
+    phenomhm_citation,
+)
 from .utils.parallelbase import BBHxParallelModule
 
 class TemplateInterpFD(BBHxParallelModule):
@@ -111,12 +109,7 @@ class TemplateInterpFD(BBHxParallelModule):
 
     @property
     def citation(self):
-        """Citation strings for this class.
-
-        Warning:
-            Raises ``NameError``: ``katz_citations`` is no longer defined in this module (the
-            ``bbhx.utils.citations`` import is commented out).
-        """
+        """str: BibTeX entries of the papers behind this class."""
         return katz_citations
 
     def __call__(
@@ -229,10 +222,13 @@ class TemplateInterpFD(BBHxParallelModule):
 
         # get pointers to all the index arrays of different length
         try:
-            self.ptrs = ptrs = np.asarray([ind_i.data.ptr for ind_i in inds])
+            self.ptrs = ptrs = np.asarray(
+                [ind_i.data.ptr for ind_i in inds], dtype=np.int64
+            )
         except AttributeError:
             self.ptrs = ptrs = np.asarray(
-                [ind_i.__array_interface__["data"][0] for ind_i in inds]
+                [ind_i.__array_interface__["data"][0] for ind_i in inds],
+                dtype=np.int64,
             )
 
         # initialize template information
@@ -247,14 +243,16 @@ class TemplateInterpFD(BBHxParallelModule):
         # get pointers to template carriers so they can be run in streams
         try:
             template_carrier_ptrs = np.asarray(
-                [temp_carrier.data.ptr for temp_carrier in self.template_carrier]
+                [temp_carrier.data.ptr for temp_carrier in self.template_carrier],
+                dtype=np.int64,
             )
         except AttributeError:
             template_carrier_ptrs = np.asarray(
                 [
                     temp_carrier.__array_interface__["data"][0]
                     for temp_carrier in self.template_carrier
-                ]
+                ],
+                dtype=np.int64,
             )
 
         # fill templates
@@ -310,13 +308,13 @@ class BBHWaveformFD(BBHxParallelModule):
     Args:
         amp_phase_kwargs (dict, optional): Keyword arguments for
             :class:`PhenomHMAmpPhase <bbhx.waveforms.phenomhm.PhenomHMAmpPhase>`
-            (``run_phenomd``, ``mf_min``, ``mf_max``, ``initial_t_val``). Default ``{}``.
+            (``run_phenomd``, ``mf_min``, ``mf_max``, ``initial_t_val``). Default ``None``.
         response_kwargs (dict, optional): Keyword arguments for
             :class:`LISATDIResponse <bbhx.response.fastfdresponse.LISATDIResponse>`
             (``TDItag``, ``orbits``, ``rescaled``, ``tdi2``, ``order_fresnel_stencil``).
-            Default ``{}`` (AET, TDI 1, the response's default orbits).
+            Default ``None`` (AET, TDI 1, the response's default orbits).
         interp_kwargs (dict, optional): Keyword arguments for :class:`TemplateInterpFD`,
-            which takes none besides ``force_backend``. Default ``{}``.
+            which takes none besides ``force_backend``. Default ``None``.
         force_backend (str, optional): Backend name (``"cpu"``, ``"cuda12x"``, ``"cuda"``,
             ``"gpu"``, ...), see :class:`~bbhx.utils.parallelbase.BBHxParallelModule`.
             Default ``None`` picks the first available of ``cuda13x``, ``cuda12x``,
@@ -365,22 +363,22 @@ class BBHWaveformFD(BBHxParallelModule):
 
     def __init__(
         self,
-        amp_phase_kwargs={},
-        response_kwargs={},
-        interp_kwargs={},
+        amp_phase_kwargs=None,
+        response_kwargs=None,
+        interp_kwargs=None,
         force_backend=None,
     ):
         super().__init__(force_backend=force_backend)
         self.force_backend = force_backend
         # initialize waveform and response funtions
-        self.amp_phase_gen = PhenomHMAmpPhase(**amp_phase_kwargs, force_backend=force_backend)
-        self.response_gen = LISATDIResponse(**response_kwargs, force_backend=force_backend)
+        self.amp_phase_gen = PhenomHMAmpPhase(**(amp_phase_kwargs or {}), force_backend=force_backend)
+        self.response_gen = LISATDIResponse(**(response_kwargs or {}), force_backend=force_backend)
 
         self.num_interp_params = 9
 
         # setup the final interpolant
         self.interp_like = self.backend.speciallike
-        self.interp_response = TemplateInterpFD(**interp_kwargs, force_backend=force_backend)
+        self.interp_response = TemplateInterpFD(**(interp_kwargs or {}), force_backend=force_backend)
 
     @property
     def xp(self) -> object:
@@ -399,13 +397,7 @@ class BBHWaveformFD(BBHxParallelModule):
 
     @property
     def citation(self):
-        """Citation strings for this class.
-
-        Warning:
-            Raises ``NameError``: the citation strings (``katz_citations``, ...) are no
-            longer defined in this module (the ``bbhx.utils.citations`` import is commented
-            out).
-        """
+        """str: BibTeX entries of the papers behind this class."""
         return (
             katz_citations + marsat_1 + marsat_2 + phenomhm_citation + phenomd_citations
         )
@@ -455,7 +447,7 @@ class BBHWaveformFD(BBHxParallelModule):
 
         Args:
             m1 (float or np.ndarray): Mass of body 1 in solar masses. When ``m1 < m2`` the
-                bodies (and spins) are swapped so that ``m1 >= m2`` (see Note).
+                bodies (and spins) are swapped so that ``m1 >= m2``, in copies.
             m2 (float or np.ndarray): Mass of body 2 in solar masses.
             chi1z (float or np.ndarray): Dimensionless aligned spin of body 1,
                 ``|chi1z| <= 1``.
@@ -475,8 +467,9 @@ class BBHWaveformFD(BBHxParallelModule):
             psi (float or np.ndarray): Polarization angle (rad), in ``[0, pi]``.
             t_ref (float or np.ndarray): Time (s) at which the (2,2) mode reaches the
                 reference frequency above (about the merger time); every mode's t(f) is
-                shifted by ``t_ref``. It is read on the time axis of
-                ``response_gen.orbits``. Intended as an SSB-frame time; see Warning.
+                shifted by ``t_ref``. It is the arrival time at the solar-system barycentre
+                (SSB), on the time axis of ``response_gen.orbits``. The signal reaches LISA
+                up to about 500 s earlier or later, depending on the sky position.
             t_obs_start (float or np.ndarray, optional): Start of the observation in years,
                 a LISA-frame time measured from ``t = 0`` (scalar or one per binary);
                 converted per binary to an SSB time with
@@ -528,46 +521,23 @@ class BBHWaveformFD(BBHxParallelModule):
             - ``return_splines=True``: the spline object.
 
         Raises:
-            ValueError: Neither ``freqs`` nor ``length`` is given; ``direct=False`` without
-                ``length``; ``modes`` is not a list or holds an unavailable mode;
+            ValueError: ``t_obs_start`` or ``t_obs_end`` is a CuPy array; neither ``freqs`` nor
+                ``length`` is given; ``direct=False`` without ``length``; ``modes`` is not a list or
+                holds an unavailable mode;
                 ``|chi| > 1``; the t(f) window search fails (``t_ref`` too close to 0 or
                 to the end of the orbit data).
 
-        Note:
-            ``m1``, ``m2``, ``chi1z``, ``chi2z`` passed as ``np.ndarray`` are modified in
-            place when bodies are swapped (``np.atleast_1d`` does not copy).
-
         Warning:
-            ``lam`` / ``beta`` enter the transfer functions together with the spacecraft
-            positions of ``response_gen.orbits`` (they must be in that orbit data's frame)
-            and the orbital-delay phase through an analytic circular orbit in the ecliptic
-            plane, so the two agree only for ecliptic orbit data (the packaged LISA
-            Analysis Tools orbit files hold SSB-ecliptic positions whatever their
-            ``frame`` label; Mojito ``L1Orbits`` loaded with ``frame="icrs"`` do not).
-            The merger arrival time does not follow the sky position at fixed
-            ``t_ref`` the way the LISA Analysis Tools time-domain response does (open TODO
-            in the method body).
+            ``lam`` / ``beta`` have to be in the frame of the orbit data of ``response_gen.orbits``.
+            It is the ecliptic for the packaged LISA Analysis Tools orbit files, unless they are
+            made with ``frame="icrs"``, and ICRS for Mojito ``L1Orbits`` loaded that way. The
+            conversion of ``t_obs_start`` and ``t_obs_end`` expects the ecliptic.
         """
 
-        # TODO(2026-10-12, sky-mode verification): the merger ARRIVAL time of
-        # this FD response does not follow the sky position at fixed ``t_ref``
-        # the way the LISA Analysis Tools time-domain response (pyResponseTDI)
-        # does. Measured with the 22 mode on the stock equal-arm orbits:
-        #   * two skies at the same t_ref: the arrival shifts by about MINUS
-        #     TWICE the physical retardation difference (n2 - n1) . r_c / c
-        #     (expected: plus one times it);
-        #   * a LISA-frame sky-mode hop (SSB_to_LISA -> hop -> LISA_to_SSB,
-        #     which moves t_ref by dt_hop so the DETECTOR time is fixed) only
-        #     matches the original after shifting the hopped template back by
-        #     -dt_hop, i.e. ``t_ref`` behaves like a LISA-frame time here.
-        # Suspect: Response.cu applies exp(-i phaseRdelay) to the transfer
-        # functions AND adds +phaseRdelay to ``phases`` (response_modes), and
-        # WaveformBuild.cu conjugates the product -- the two orbital-delay
-        # factors do not cancel/combine as intended. Not on the production
-        # (time-domain) path; the SSB<->LISA transforms themselves are verified
-        # against pyResponseTDI (tests/test_frame_transform.py and LAT
-        # tests/test_skymodehop.py). Decide the intended t_ref convention and
-        # add a two-sky arrival-time test when this is fixed.
+        for name, value in (("t_obs_start", t_obs_start), ("t_obs_end", t_obs_end)):
+            if self.backend.uses_gpu and isinstance(value, self.xp.ndarray):
+                raise ValueError(f"{name} has to be a float or a NumPy array, also on a GPU. It is a CuPy array.")
+
         # make sure everything is at least a 1D array
         m1 = np.atleast_1d(m1)
         m2 = np.atleast_1d(m2)
@@ -583,8 +553,7 @@ class BBHWaveformFD(BBHxParallelModule):
 
         self.num_bin_all = len(m1)
 
-        # TODO: add sanity checks for t_start, t_end
-        # how to set up time limits
+        # how to set up time limits (not checked: see docs/source/general/todos.rst)
         if shift_t_limits is False:
             warnings.warn(
                 "Deprecated: shift_t_limits. Previously shift_t_limits defaulted to False. This option is now removed and permanently set to shift_t_limits=True."
@@ -632,6 +601,11 @@ class BBHWaveformFD(BBHxParallelModule):
 
         # this means the frequencies are what needs to be interpolated to
         elif direct is False and return_splines is False:
+            if freqs is None:
+                raise ValueError(
+                    "Give freqs, the frequencies in Hz at which you want the waveform. length is only the "
+                    "number of frequencies at which it is computed before the interpolation."
+                )
             self.data_length = len(freqs)
             if length is None:
                 raise ValueError("If direct is False, length parameter must be given.")
@@ -901,8 +875,7 @@ class BBHWaveformFD(BBHxParallelModule):
             AssertionError: ``length`` missing, index arrays not ``int32`` numpy arrays, or
                 data / PSD sizes not multiples of ``3 * data_length`` covering the indices.
             ValueError: ``self.d_d`` is not set.
-            NameError: On a CPU backend (the CPU branch raises the undefined
-                ``NotImplementedErrors``).
+            NotImplementedError: On a CPU backend.
         """
 
         assert "length" in waveform_kwargs and waveform_kwargs["length"] is not None
@@ -942,7 +915,6 @@ class BBHWaveformFD(BBHxParallelModule):
 
         start_and_end = self.xp.asarray([freqs_shaped[:, 0], freqs_shaped[:, -1],]).T
 
-        # TODO: use 2D version
         inds_start_and_end = self.xp.asarray(
             [
                 self.xp.searchsorted(data_freqs, temp, side="right")
@@ -975,10 +947,13 @@ class BBHWaveformFD(BBHxParallelModule):
 
         # get pointers to all the index arrays of different length
         try:
-            self.ptrs = ptrs = np.asarray([ind_i.data.ptr for ind_i in inds])
+            self.ptrs = ptrs = np.asarray(
+                [ind_i.data.ptr for ind_i in inds], dtype=np.int64
+            )
         except AttributeError:
             self.ptrs = ptrs = np.asarray(
-                [ind_i.__array_interface__["data"][0] for ind_i in inds]
+                [ind_i.__array_interface__["data"][0] for ind_i in inds],
+                dtype=np.int64,
             )
 
         d_h = self.xp.zeros(self.num_bin_all, dtype=complex)
@@ -1008,10 +983,12 @@ class BBHWaveformFD(BBHxParallelModule):
             raise ValueError("Need to set d_d term for self.")
         
         if self.backend.uses_gpu:
-            # TODO: add get_cuda_device to gpubackendtools
             gpu = self.backend.xp.cuda.runtime.getDevice()
         else:
-            raise NotImplementedErrors
+            raise NotImplementedError(
+                "This likelihood needs a CUDA backend; the kernel has no CPU version. "
+                "Use bbhx.likelihood.Likelihood on the CPU."
+            )
         
         self.interp_like(
             d_h, 
