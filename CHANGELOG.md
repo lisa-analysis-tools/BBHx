@@ -71,6 +71,13 @@ is, as on GitHub.
   1.2.6. (#26, reported by `NataliaKor`)
 - `HeterodynedLikelihood` works with its default reference, and with `phase_maximize=True` a template
   outside the buffer is rejected.
+- `HeterodynedLikelihood` takes data that start at a higher frequency than one step, for example at 0.1 mHz, and data
+  that begin and end inside the signal. It stopped with an error about shapes, or a division by zero. Rounding of the
+  frequencies could have the same effect.
+- `HeterodynedLikelihood` rejects a template beyond the buffer only where the data go on. At the end of the data it
+  could reject a template that only began a little earlier than the reference.
+- Errors say what to do when a likelihood gets its parameters or its noise in the wrong shape, when the frequencies
+  are missing, and when the time of the merger is not in seconds.
 - Errors of cuBLAS on a GPU raise in Python. They ended the program with the exit code of a success.
 - 64-bit Windows: the CPU code compiles, and pointers have the right size. (#32, #33, `pandoranp`)
 - The licence in the package information is GPLv3 or later, as in the `LICENSE` file. It said MIT.

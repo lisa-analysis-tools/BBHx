@@ -659,7 +659,9 @@ class PhenomHMAmpPhase(BBHxParallelModule):
 
                 if windows_of_interest.shape[0] != fix.sum():
                     raise ValueError(
-                        "The search for a window at x_min did not run correctly. If t_ref is close to zero, the time-frequency correspondence may be crossing zero twice."
+                        "The search for a window at x_min did not run correctly. Is t_ref, the time of the "
+                        "merger, in seconds, and well after 0? If it is close to zero, the time-frequency "
+                        "correspondence may be crossing zero twice."
                     )
 
                 # linear interp for minimum frequency
