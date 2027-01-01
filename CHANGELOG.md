@@ -76,6 +76,8 @@ is, as on GitHub.
   frequencies could have the same effect.
 - `HeterodynedLikelihood` rejects a template beyond the buffer only where the data go on. At the end of the data it
   could reject a template that only began a little earlier than the reference.
+- `Likelihood` and `HeterodynedLikelihood` both take the noise as a noise matrix of lisatools or as an array with the
+  spectral density. Each took only one of the two. An array with the inverse is refused.
 - `HeterodynedLikelihood` without `sens_mat` warns that it takes the noise model `sangria`. It did so without a word.
 - Errors say what to do when a likelihood gets its parameters or its noise in the wrong shape, when the frequencies
   are missing, and when the time of the merger is not in seconds.
