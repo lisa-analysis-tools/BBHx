@@ -93,19 +93,26 @@ class MessagesTest(unittest.TestCase):
 
     def test_data_that_start_at_a_higher_frequency(self):
         # one harmonic: there the fast likelihood is good to 1e-3
-        freqs = 1e-6 * np.arange(300, 20001)
         kwargs = dict(modes=[(2, 2)], length=1024)
-        data = self.gen(*self.binary, freqs=freqs, fill=True, **kwargs)[0]
-        psd = np.array([get_sensitivity(freqs, sens_fn=f"{c}1TDISens", model="scirdv1") for c in "AET"])
-        noise = AET1SensitivityMatrix(FDSettings(N=20001, df=1e-6), model="scirdv1")
-        fast = HeterodynedLikelihood(
-            self.gen, freqs, data, self.binary, 256, template_gen_kwargs=dict(modes=[(2, 2)]),
-            reference_gen_kwargs=dict(kwargs), sens_mat=noise, force_backend="cpu")
-        moved = self.binary.copy()
-        moved[0] *= 1 + 1e-4
-        exact = Likelihood(self.gen, freqs, data, psd, force_backend="cpu").get_ll(moved, **kwargs)
-        self.assertLess(exact[0], -0.1)
-        np.testing.assert_allclose(fast.get_ll(moved), exact, rtol=2e-2)
+        grid = 1e-6 * np.arange(1, 20001)
+        signal = self.gen(*self.binary, freqs=grid, fill=True, **kwargs)[0, 0]
+        first = np.flatnonzero(signal)[0]
+        # inside the signal, at its first frequency, and one frequency below
+        for start in (300, first, first - 1):
+            with self.subTest(start=start):
+                freqs = grid[start:]
+                data = self.gen(*self.binary, freqs=freqs, fill=True, **kwargs)[0]
+                psd = np.array([
+                    get_sensitivity(freqs, sens_fn=f"{c}1TDISens", model="scirdv1") for c in "AET"])
+                noise = AET1SensitivityMatrix(FDSettings(N=20001, df=1e-6), model="scirdv1")
+                fast = HeterodynedLikelihood(
+                    self.gen, freqs, data, self.binary, 512, template_gen_kwargs=dict(modes=[(2, 2)]),
+                    reference_gen_kwargs=dict(kwargs), sens_mat=noise, force_backend="cpu")
+                moved = self.binary.copy()
+                moved[0] *= 1 + 1e-4
+                exact = Likelihood(self.gen, freqs, data, psd, force_backend="cpu").get_ll(moved, **kwargs)
+                self.assertLess(exact[0], -0.1)
+                np.testing.assert_allclose(fast.get_ll(moved), exact, rtol=1e-3)
 
     def test_frequencies_that_are_no_multiples_of_their_spacing(self):
         freqs = self.freqs + 3e-6
