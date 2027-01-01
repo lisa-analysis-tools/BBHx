@@ -42,6 +42,8 @@ is, as on GitHub.
 
 ### Changed
 
+- A new README. The three tutorials are written anew: each says what you learn, how long it takes, and
+  what to see in every figure. They need 2 GB of memory at most.
 - The arrays that you pass stay as they are. If `m1 < m2`, the masses and spins used to be swapped in
   your own arrays.
 - `import bbhx` prints nothing when CuPy is missing. Messages go to the loggers under `bbhx`.

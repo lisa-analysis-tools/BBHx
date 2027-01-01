@@ -108,8 +108,8 @@ e.g. ``LISATDIResponse(orbits=ESAOrbits(force_backend="cpu"), force_backend="cpu
 backend resolution, which can pick a different flavor and then fails the flavor check.
 
 The fast FD response builds TDI with the constant armlength ``orbits.armlength``.
-``tdi2=True`` applies the equal-armlength TDI 1 to TDI 2 conversion to the A, E, T
-channels only; it has no effect for ``TDItag="XYZ"``. The time-domain TDI-on-the-fly
+``tdi2=True`` applies the equal-armlength conversion from TDI 1 to TDI 2, for A, E, T and
+for X, Y, Z. The time-domain TDI-on-the-fly
 generators take the TDI generation from their
 :class:`lisatools.response.tdiconfig.TDIConfig` (e.g. ``TDIConfig("2nd generation")``).
 
