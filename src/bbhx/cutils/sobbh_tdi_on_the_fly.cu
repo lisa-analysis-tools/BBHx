@@ -38,22 +38,24 @@
 // returned by get_amp is the GW-quadrupole "scalar" piece a = 2 M eta x / D
 // (positive); the inclination factor (1+cos^2 iota) for plus, 2 cos iota for
 // cross, plus an overall minus sign and the cos/sin split, all live in
-// LISATDIonTheFly::get_hp_hc and match the existing GB convention. The phase
+// LISATDIonTheFly::get_polarization_weights and match the existing GB convention. The phase
 // returned is the GW phase 2 * (phi_c - phase_fn(x)), with the factor of 2
-// already folded in to match get_hp_hc's cos(phase) / sin(phase) pattern.
+// already folded in to match the exp(-i phase) of get_strain.
 
 #define EULER_GAMMA_SOBBH 0.57721566490153286060
 #define MTSUN_SOBBH      LISACONSTANTS_MTSUN    // lisaconstants, via constants.h
 #define PARSEC_SOBBH     LISACONSTANTS_PARSEC
 
+// The half powers of x and the eighths of tau come from square roots. They were 25 of the 27 calls
+// to pow for one strain sample.
 CUDA_DEVICE
 double SOBBHTDIonTheFly::sobbh_phase_fn(double x, double sigma, double delta, double eta, double s)
 {
-    double x15 = pow(x, 1.5);
+    double x15 = x * sqrt(x);
     double x20 = x * x;
-    double x25 = pow(x, 2.5);
+    double x25 = x * x15;
     double x30 = x * x * x;
-    double x35 = pow(x, 3.5);
+    double x35 = x20 * x15;
     double logx = log(x);
 
     double Phi_0_minus_phi =
@@ -144,9 +146,9 @@ double SOBBHTDIonTheFly::sobbh_phase_fn(double x, double sigma, double delta, do
 CUDA_DEVICE
 double SOBBHTDIonTheFly::sobbh_time_to_merger_fn(double x, double sigma, double delta, double eta, double s)
 {
-    double x15 = pow(x, 1.5);
+    double x15 = x * sqrt(x);
     double x20 = x * x;
-    double x25 = pow(x, 2.5);
+    double x25 = x * x15;
     double x30 = x * x * x;
     double x40 = x20 * x20;
     double logx = log(x);
@@ -209,14 +211,14 @@ double SOBBHTDIonTheFly::sobbh_time_to_merger_fn(double x, double sigma, double 
 CUDA_DEVICE
 double SOBBHTDIonTheFly::sobbh_tau_to_x_fn(double tau, double sigma, double delta, double eta, double s)
 {
-    double tau_inv = 1.0 / tau;
-    double tau_qrt = pow(tau, 0.25);
+    double tau_qrt = sqrt(sqrt(tau));
     double tau_inv_qrt = 1.0 / tau_qrt;
-    double tau_inv_3_8 = pow(tau, -0.375);
-    double tau_inv_5_8 = pow(tau, -0.625);
-    double tau_inv_7_8 = pow(tau, -0.875);
-    double tau_inv_3_4 = pow(tau, -0.75);
-    double tau_inv_half = 1.0 / sqrt(tau);
+    double tau_inv_1_8 = sqrt(tau_inv_qrt);
+    double tau_inv_half = tau_inv_qrt * tau_inv_qrt;
+    double tau_inv_3_8 = tau_inv_qrt * tau_inv_1_8;
+    double tau_inv_5_8 = tau_inv_half * tau_inv_1_8;
+    double tau_inv_3_4 = tau_inv_half * tau_inv_qrt;
+    double tau_inv_7_8 = tau_inv_half * tau_inv_3_8;
     double logtau = log(tau);
 
     double x =
@@ -331,7 +333,7 @@ double SOBBHTDIonTheFly::sobbh_amplitude(double t, double *params)
 
     double D_sec = D_pc * PARSEC_SOBBH / C_SI;
 
-    // Positive scalar amplitude: get_hp_hc folds in the overall minus sign
+    // Positive scalar amplitude: get_polarization_weights folds in the overall minus sign
     // and the cos(2 phi) / sin(2 phi) split, matching the GB convention.
     return 2.0 * M * eta * x / D_sec;
 }
@@ -369,7 +371,7 @@ double SOBBHTDIonTheFly::sobbh_phase(double t, double *params)
     // anchors phase = 0 at MERGER, but phi_c is the ORBITAL phase at the
     // REFERENCE epoch (t = t_ref, where f = f_low) -- add + phase(x_ref)
     // so Phi(t_ref) == phi_c. The + pi matches the validated python feed
-    // convention (phase = 2*Phi + pi into the shared get_hp_hc, whose
+    // convention (phase = 2*Phi + pi into the shared get_polarization_weights, whose
     // cos/sin split carries the overall minus). Without these two terms
     // the C++ phase differed from the python reference by a constant,
     // PARAMETER-DEPENDENT offset (measured exactly pi at the full_year
@@ -408,7 +410,7 @@ double SOBBHTDIonTheFly::sobbh_f(double t, double *params)
 
     double tau = eta * (tc - t) / (5.0 * M);
     double x   = sobbh_tau_to_x_fn(tau, sigma, delta, eta, s_pn);
-    return 2.0 * pow(x, 1.5) / (M_PI * M);
+    return 2.0 * x * sqrt(x) / (M_PI * M);
 }
 
 CUDA_DEVICE
