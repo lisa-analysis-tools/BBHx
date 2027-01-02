@@ -1,18 +1,8 @@
-"""JAX SOBBH (stellar-origin black-hole binary) source.
+"""JAX source of stellar-mass black hole binaries: the post-Newtonian amplitude and phase.
 
-Thin class wrapper around the module-level ``amplitude(t, params)`` /
-``gw_phase(t, params)`` / ``gw_frequency_t(t, params)`` functions exposed by the prototype
-``sobbhtaylert3.py``. That file is the single source of truth for the PN expressions; the
-C++ ``SOBBHTDIonTheFly`` kernel (now ``bbhx/cutils/sobbh_tdi_on_the_fly.{hh,cu}``) was
-ported from the same place, so the JAX path and the C++ path stay in sync as long as both
-load the same PN code.
-
-``sobbhtaylert3.py`` is not part of the installed package: it is looked up in up to six
-parent directories of this file, or at ``$SOBBH_TAYLOR_T3_PATH``, on the first call of
-:meth:`JaxSOBBHSource.amplitude` / ``phase`` / ``f`` (``FileNotFoundError`` when absent;
-it is not present in the BBHx checkout, while LISA Analysis Tools keeps a copy at
-``scripts/sobbh/sobbhtaylert3.py`` that ``SOBBH_TAYLOR_T3_PATH`` can point at). Importing
-the module needs ``jax`` and LISA Analysis Tools' ``lisatools.jax.response.base``.
+:class:`JaxSOBBHSource` has the formulas of ``SOBBHTDIonTheFly::sobbh_amplitude`` and ``sobbh_phase``
+(``bbhx/cutils/sobbh_tdi_on_the_fly.cu``). The series themselves are those of
+:mod:`lisatools.sources.sobbh.waveform`.
 
 Parameter layout matches the C++ class header
 (``bbhx/cutils/sobbh_tdi_on_the_fly.hh``):
@@ -23,93 +13,48 @@ Parameter layout matches the C++ class header
     params[3]  = s2            (dimensionless spin, secondary)
     params[4]  = distance      (parsecs)
     params[5]  = f_low         (Hz, GW frequency at t_ref)
-    params[6]  = phi_c         (rad, reference orbital phase)
+    params[6]  = phi_c         (rad, orbital phase at t_ref)
     params[7]  = inc           (rad, inclination)
     params[8]  = psi           (rad, polarization)
-    params[9]  = lam           (rad, ecliptic longitude)
-    params[10] = beta          (rad, ecliptic latitude)
+    params[9]  = lam           (rad, longitude in the frame of the orbits)
+    params[10] = beta          (rad, latitude in the frame of the orbits)
 """
 from __future__ import annotations
 
-import importlib.util
-import os
-from pathlib import Path
 from typing import Tuple
 
 import jax.numpy as jnp
 
 from lisatools.jax.response.base import JaxAmpPhaseSource
-
-
-def _load_sobbh_pn():
-    """Locate and import ``sobbhtaylert3.py`` from the repo root.
-
-    The file lives outside the installed package (it is the reference
-    prototype kept at the repo root). We resolve it relative to the
-    package install location by walking up parents looking for the
-    file. The env var ``SOBBH_TAYLOR_T3_PATH`` overrides this.
-    """
-    env = os.environ.get("SOBBH_TAYLOR_T3_PATH")
-    if env and Path(env).is_file():
-        target = Path(env)
-    else:
-        here = Path(__file__).resolve()
-        target = None
-        for parent in here.parents[:6]:
-            candidate = parent / "sobbhtaylert3.py"
-            if candidate.is_file():
-                target = candidate
-                break
-        if target is None:
-            raise FileNotFoundError(
-                "Could not locate sobbhtaylert3.py. Set SOBBH_TAYLOR_T3_PATH "
-                "to point at it explicitly."
-            )
-
-    spec = importlib.util.spec_from_file_location("_sobbh_pn", str(target))
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-_pn = None
-
-
-def _pn_mod():
-    """Return the PN module, loading it with :func:`_load_sobbh_pn` on first use (cached)."""
-    global _pn
-    if _pn is None:
-        _pn = _load_sobbh_pn()
-    return _pn
+from lisatools.sources.sobbh.waveform import MTsun, c, pc, phase, tau_to_x, time_to_merger
 
 
 class JaxSOBBHSource(JaxAmpPhaseSource):
-    """Stellar-origin binary black-hole TaylorT3-style PN source.
+    """Inspiral of two black holes with aligned spins, to order 3.5 in the post-Newtonian series.
 
-    Plugin for the LISA Analysis Tools JAX TDI-on-the-fly engine
-    (:class:`lisatools.jax.response.base.JaxAmpPhaseSource`): 11 parameters per source in
-    the layout of the module docstring, with the sky angles at ``inc_index = 7``,
-    ``psi_index = 8``, ``lam_index = 9``, ``beta_index = 10``. Shown in the BBHx SOBBH
-    tutorial; no code in the workspace instantiates this copy (GBGPU's
-    ``SOBBHTDIonTheFlyWrapJAX`` imports a ``gbgpu.jax.sources.sobbh`` module that GBGPU
-    does not contain).
+    Plugin for the response and the likelihood of ``lisatools.jax``
+    (:class:`lisatools.jax.response.base.JaxAmpPhaseSource`), and the source of the backend
+    ``bbhx_jax``. After the merger amplitude and phase are zero.
+
+    The phase is that of ten million radians of inspiral, so its rounding error is about 1e-9 rad. Two
+    codes agree to that, and not to the last digit.
 
     Args:
-        t_ref: Reference time at which ``f_low`` is the GW frequency
-            (seconds). Same as ``SOBBHTDIonTheFly::t_ref`` in C++. Stored only: the
-            amplitude, phase and frequency are evaluated at ``t`` directly (see
-            :meth:`amplitude`).
+        t_ref: Reference time [s], at which ``f_low`` and ``phi_c`` are the frequency and the phase.
+            Same as ``SOBBHTDIonTheFly::t_ref`` in C++.
 
     Example:
         .. code-block:: python
 
             import jax.numpy as jnp
             from bbhx.jax.sources import JaxSOBBHSource
+            from lisatools.jax import configure_jax
 
+            configure_jax()          # 64-bit numbers
             src = JaxSOBBHSource(t_ref=0.0)
             # m1, m2, s1, s2, distance [pc], f_low [Hz], phi_c, inc, psi, lam, beta
             params = jnp.array([30.0, 25.0, 0.1, 0.2, 5e8, 0.012, 0.3, 0.8, 0.5, 1.0, 0.3])
-            amp = src.amplitude(jnp.linspace(0.0, 1e6, 100), params)  # needs sobbhtaylert3.py
+            amp = src.amplitude(jnp.linspace(0.0, 1e6, 100), params)
     """
 
     n_params: int = 11
@@ -123,32 +68,41 @@ class JaxSOBBHSource(JaxAmpPhaseSource):
     psi_index: int = 8
     lam_index: int = 9
     beta_index: int = 10
+    f0_index: int = 5
 
     def __init__(self, t_ref: float):
         self.t_ref = float(t_ref)
 
-    def amplitude(self, t: jnp.ndarray, params: jnp.ndarray) -> jnp.ndarray:
-        """Delegate to ``sobbhtaylert3.amplitude(t, params)``.
-
-        Note: ``t_ref`` is implicit in the SOBBH PN model here -- ``f_low``
-        is the GW frequency at the time origin, and this method evaluates at ``t``
-        directly (not ``t - t_ref``); ``t_ref`` does not enter the formula. The C++
-        ``SOBBHTDIonTheFly`` kernel evaluates at ``t - t_ref`` since 2026-07-30, so the two
-        agree only for ``t_ref = 0``. The same holds for :meth:`phase` and :meth:`f`.
-
-        Args:
-            t: Time(s) (s).
-            params: 1D parameter vector of length 11.
+    def _inspiral(self, t, params):
+        """What amplitude, phase and frequency need.
 
         Returns:
-            jnp.ndarray: Amplitude, broadcasting with ``t``.
+            tuple: The total mass [s], ``(sigma, delta, eta, s)`` of the series, its parameter ``x`` at
+            ``t`` and at ``t_ref``, and whether ``t`` is before the merger.
         """
-        return _pn_mod().amplitude(t, params)
+        m1, m2, s1, s2 = params[0] * MTsun, params[1] * MTsun, params[2], params[3]
+        M = m1 + m2
+        eta = (m1 * m2) / (M * M)
+        mass_and_spin = ((m2 * s2 - m1 * s1) / M, (m1 - m2) / M, eta, (m1 * m1 * s1 + m2 * m2 * s2) / (M * M))
+        v0 = (jnp.pi * M * params[5]) ** (1.0 / 3.0)
+        tc = time_to_merger(v0 * v0, *mass_and_spin) * M
+        left = tc - (t - self.t_ref)
+        before = left > 0.0
+        x = tau_to_x(eta * jnp.where(before, left, tc) / (5.0 * M), *mass_and_spin)
+        return M, mass_and_spin, x, tau_to_x(eta * tc / (5.0 * M), *mass_and_spin), before
+
+    def amplitude(self, t: jnp.ndarray, params: jnp.ndarray) -> jnp.ndarray:
+        """Amplitude ``2 M eta x / distance`` at the time(s) ``t`` [s]; zero after the merger."""
+        M, (_, _, eta, _), x, _, before = self._inspiral(t, params)
+        return jnp.where(before, 2.0 * M * eta * x / (params[4] * pc / c), 0.0)
 
     def phase(self, t: jnp.ndarray, params: jnp.ndarray) -> jnp.ndarray:
-        """Delegate to ``sobbhtaylert3.gw_phase(t, params)``: GW phase (rad) at ``t``."""
-        return _pn_mod().gw_phase(t, params)
+        """GW phase [rad] at the time(s) ``t`` [s]: twice the orbital phase, which is ``phi_c`` at ``t_ref``, plus pi."""
+        _, mass_and_spin, x, x_ref, before = self._inspiral(t, params)
+        orbital = params[6] - phase(x, *mass_and_spin) + phase(x_ref, *mass_and_spin)
+        return jnp.where(before, 2.0 * orbital + jnp.pi, 0.0)
 
     def f(self, t: jnp.ndarray, params: jnp.ndarray) -> jnp.ndarray:
-        """Delegate to ``sobbhtaylert3.gw_frequency_t(t, params)``: GW frequency (Hz) at ``t``."""
-        return _pn_mod().gw_frequency_t(t, params)
+        """GW frequency [Hz] at the time(s) ``t`` [s]; zero after the merger."""
+        M, _, x, _, before = self._inspiral(t, params)
+        return jnp.where(before, 2.0 * x * jnp.sqrt(x) / (jnp.pi * M), 0.0)

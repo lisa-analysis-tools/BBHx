@@ -14,7 +14,8 @@ Main entry points:
 
 Importing the package registers the ``bbhx_cpu``, ``bbhx_cuda11x``, ``bbhx_cuda12x`` and
 ``bbhx_cuda13x`` backends with ``gpubackendtools`` (each composes the LISA Analysis Tools
-native backend with BBHx's own kernels, see :mod:`bbhx.cutils`). Compute classes pick their
+native backend with BBHx's own kernels, see :mod:`bbhx.cutils`), and ``bbhx_jax``, which has the
+stellar-mass binaries only (:mod:`bbhx.jax.backend`; JAX is imported when it is first asked for). Compute classes pick their
 backend once, at construction, through the ``force_backend`` argument (see
 :class:`~bbhx.utils.parallelbase.BBHxParallelModule`).
 """
@@ -70,6 +71,16 @@ add_backends = {
     "bbhx_cuda13x": BBHxCuda13xBackend,
 }
 
+
+def _jax_backend() -> "Backend":
+    """Make the JAX backend; JAX is imported here and not with the package."""
+    from .jax.backend import BBHxJaxBackend
+
+    return BBHxJaxBackend()
+
+
+add_backends["bbhx_jax"] = _jax_backend
+
 Globals().backends_manager.add_backends(add_backends)
 
 
@@ -90,10 +101,11 @@ def get_backend(backend: str) -> Backend:
     - ``"cpu"``, ``"cuda11x"``, ``"cuda12x"``, ``"cuda13x"``: that backend.
     - ``"cuda"``: the first loadable of ``cuda13x``, ``cuda12x``, ``cuda11x`` (in that order).
     - ``"gpu"``: alias of ``"cuda"``.
+    - ``"jax"``: the JAX backend. It has the signal and the wavelet-domain likelihood of stellar-mass
+      binaries (:class:`bbhx.sobbhcomps.SOBBHWDMComputations`) with its derivatives; anything else
+      raises ``NotImplementedError`` when it is used.
     - a full registry name containing ``"bbhx"`` (e.g. ``"bbhx_cpu"``), passed through
       unchanged.
-
-    BBHx registers no JAX backend.
 
     Args:
         backend: Backend name, see above.

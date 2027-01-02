@@ -33,10 +33,8 @@ class SOBBHWDMComputations(WDMComputationsBase):
     * Carrier-frequency column for layer-grouping: ``params[:, 5] = f_low``.
 
     Source intrinsic amp / phase come from the C++ side's
-    ``SOBBHTDIonTheFly`` pointer (a JAX path would use
-    :class:`bbhx.jax.sources.sobbh.JaxSOBBHSource`, but BBHx registers no ``bbhx_jax``
-    backend, so the ``jax`` entry of the inherited ``supported_backends`` is never
-    available), so the
+    ``SOBBHTDIonTheFly`` pointer, or with ``force_backend="jax"`` from
+    :class:`bbhx.jax.sources.sobbh.JaxSOBBHSource`, so the
     only difference at the Python layer is which backend wrap class is
     invoked and how the parameter vector is interpreted -- everything else
     (chunk geometry, WDM window, layer-grouping, narrow-band dispatch,
