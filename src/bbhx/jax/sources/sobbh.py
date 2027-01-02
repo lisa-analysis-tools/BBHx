@@ -105,7 +105,7 @@ class JaxSOBBHSource(JaxAmpPhaseSource):
     def f(self, t: jnp.ndarray, params: jnp.ndarray) -> jnp.ndarray:
         """GW frequency [Hz] at the time(s) ``t`` [s]; zero after the merger.
 
-        It is ``f_low`` at ``t_ref``. The C++ function ``sobbh_f`` returns twice as much; no kernel uses it.
+        It is ``f_low`` at ``t_ref``.
         """
         M, _, x, _, before = self._inspiral(t, params)
         return jnp.where(before, x * jnp.sqrt(x) / (jnp.pi * M), 0.0)
