@@ -386,7 +386,7 @@ double SOBBHTDIonTheFly::sobbh_phase(double t, double *params)
 CUDA_DEVICE
 double SOBBHTDIonTheFly::sobbh_f(double t, double *params)
 {
-    // GW (quadrupolar) frequency: f_GW = 2 * f_orbital = 2 * x^(3/2) / (pi M).
+    // GW (quadrupolar) frequency: f_GW = 2 * f_orbital = x^(3/2) / (pi M). It is f_low at t = 0.
     double m1_sec = params[m1_index] * MTSUN_SOBBH;
     double m2_sec = params[m2_index] * MTSUN_SOBBH;
     double s1     = params[s1_index];
@@ -410,7 +410,7 @@ double SOBBHTDIonTheFly::sobbh_f(double t, double *params)
 
     double tau = eta * (tc - t) / (5.0 * M);
     double x   = sobbh_tau_to_x_fn(tau, sigma, delta, eta, s_pn);
-    return 2.0 * x * sqrt(x) / (M_PI * M);
+    return x * sqrt(x) / (M_PI * M);
 }
 
 CUDA_DEVICE
