@@ -37,6 +37,9 @@ is, as on GitHub.
 - `HeterodynedLikelihood`: a buffer around the band of the reference (`outer_buffer`) for templates
   that reach a little further.
 - Backends for CUDA 13.
+- A backend for JAX, for stellar-mass black hole binaries: `SOBBHWDMComputations(..., force_backend="jax")`. It has
+  the likelihood in the wavelet domain, and its gradient and second derivatives (`get_ll_grad_wdm`, `hessian_wdm`).
+  `import bbhx` does not load JAX.
 - If the installed lisatools has other C++ headers than those of the build, an error says so. It gave
   wrong numbers or a crash. (#40)
 - `bbhx.get_first_backend(["cuda12x", "cpu"])` takes a list, and `bbhx.has_backend` answers for
@@ -61,6 +64,8 @@ is, as on GitHub.
 
 ### Fixed
 
+- `bbhx.jax.sources.JaxSOBBHSource` counts the time from `t_ref`, as the C++ code does, and no longer needs a file that
+  is not in the package.
 - `mbh_sky_mode_transform` gives the modes of each binary in the right rows when it gets several
   binaries at once.
 - The `citation` of each class works again. It raised a `NameError`.

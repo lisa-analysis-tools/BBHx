@@ -49,16 +49,37 @@ The constructor and the methods (``fill_global_wdm``, ``get_ll_wdm``,
 .. autoclass:: bbhx.sobbhcomps.SOBBHWDMComputations
     :show-inheritance:
 
-JAX source
-***********
+In JAX, with derivatives
+************************
 
-:class:`~bbhx.jax.sources.sobbh.JaxSOBBHSource` is a source plugin for the LISA Analysis
-Tools JAX TDI-on-the-fly engine. Importing it needs ``jax``. Evaluating it needs the PN
-prototype ``sobbhtaylert3.py``, which is not installed with BBHx. Point
-``SOBBH_TAYLOR_T3_PATH`` at a copy (LISA Analysis Tools keeps one at
-``scripts/sobbh/sobbhtaylert3.py``). ``t_ref`` is stored but not applied, while the native
-kernel evaluates the PN expressions at ``t - t_ref``. So the two agree only for
-``t_ref = 0``.
+With ``force_backend="jax"`` the likelihood and the templates of
+:class:`~bbhx.sobbhcomps.SOBBHWDMComputations` run in JAX, and there are two more methods:
+``get_ll_grad_wdm``, the gradient of the log-likelihood by the eleven parameters, and
+``hessian_wdm``, the matrix of second derivatives. Both come from automatic differentiation.
+
+.. code-block:: python
+
+    comp = SOBBHWDMComputations(grid, t_ref, orbits=orbits, tdi_config="2nd generation",
+                                force_backend="jax")
+    log_like = comp.get_ll_wdm(params, analysis)
+    gradient = comp.get_ll_grad_wdm(params, analysis)      # (number of binaries, 11)
+
+The page on JAX in the documentation of ``gbgpu`` has a whole example. It is for galactic binaries,
+and the methods are the same.
+
+The phase of such a binary is a difference of millions of radians. So the two backends agree to about
+1e-8 rad, and the inner products to 1e-7 of the norms, not to the last digits. The signal on the fly
+(``lisatools.response.tdionfly.SOBBHTDIonTheFly``) works in JAX too. Everything else raises
+``NotImplementedError`` when you use it, for example the F-statistic and the waveforms of massive
+black holes. JAX is an optional package, and ``import bbhx`` does not load it.
+
+.. automodule:: bbhx.jax.backend
+    :members:
+    :show-inheritance:
+
+.. automodule:: bbhx.jax.wrappers
+    :members: SOBBHTDIonTheFlyWrapJAX, SOBBHComputationGroupWrapJAX
+    :show-inheritance:
 
 .. autoclass:: bbhx.jax.sources.sobbh.JaxSOBBHSource
     :members:
