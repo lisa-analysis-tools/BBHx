@@ -21,8 +21,8 @@ domains and sensitivity curves. BBHx owns:
   `phentax` `IMRPhenomTHM` model; phentax is not part of BBHx;
 - the SOBBH native source class and kernel group
   (`cutils/sobbh_tdi_on_the_fly.{hh,cu}`), the routing subclass
-  `sobbhcomps.SOBBHWDMComputations`, and the JAX backend `bbhx_jax`
-  (`jax/backend.py`, `jax/wrappers.py`) with the source `jax/sources/sobbh.py`;
+  `sobbhcomps.SOBBHWDMComputations`, and the JAX source
+  `jax/sources/sobbh.py`;
 - `utils/transform.py`, the SSB <-> LISA frame maps used by the LAT MBH
   sky-mode move.
 
@@ -72,11 +72,10 @@ No BBHx waveform, response or likelihood kernel runs there.
 **Arrivals (for orientation):**
 - **Phase 3G (from lisa-on-gpu):** `bbhx.jax.sources.sobbh.JaxSOBBHSource`.
   - It imports `JaxAmpPhaseSource` absolutely from
-    `lisatools.jax.response.base`, and the PN series from
-    `lisatools.sources.sobbh.waveform`.
-  - It is the source of the backend `bbhx_jax`. The kernels are LAT's
-    (`lisatools.jax.wdm.chunked_het`); a new method of the C++ group needs a JAX
-    version or a line in `NOT_IN_JAX` of `jax/wrappers.py`.
+    `lisatools.jax.response.base`.
+  - It loads the `sobbhtaylert3.py` PN prototype at first use. The prototype
+    is not in BBHx: set `SOBBH_TAYLOR_T3_PATH` (LAT keeps a copy at
+    `scripts/sobbh/sobbhtaylert3.py`).
   - It stores `t_ref` but does not apply it.
 - **Phase 3L.8 (2026-06-04, from lisa-on-gpu):** the C++ `SOBBHTDIonTheFly` +
   `SOBBHComputationGroup` classes in `cutils/sobbh_tdi_on_the_fly.{hh,cu}`,
@@ -93,7 +92,7 @@ No BBHx waveform, response or likelihood kernel runs there.
   - Python front end: none in the package yet. The `SOBBHSignalHetComputations`
     prototype is a LAT script
     (`LISAanalysistools/scripts/sobbh/sobbhsignalhetcomputations.py`).
-  - JAX: not written; the methods raise (`NOT_IN_JAX` in `jax/wrappers.py`).
+  - JAX: there is no JAX SOBBH computation group.
   - The separate files once planned (`SOBBHSignalHet.{hh,cu}`,
     `SOBBHAbsoluteFD.{hh,cu}`, `binding_sobbhsignalhet.cxx`,
     `bbhx/sobbhsignalhetcomputations.py`) were not created.
