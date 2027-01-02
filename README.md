@@ -136,7 +136,7 @@ sphinx-build -M html docs/source docs/build --define nbsphinx_execute=never
 
 ## Contributors
 
-Michael Katz, Christian Chapman-Bird, and [others](https://github.com/lisa-analysis-tools/BBHx/graphs/contributors).
+Michael Katz and [others](https://github.com/lisa-analysis-tools/BBHx/graphs/contributors).
 Large parts of the fast response come from Sylvain Marsat.
 
 This research was supported by the National Science Foundation under grant DGE-0948017 and the Chateaubriand Fellowship

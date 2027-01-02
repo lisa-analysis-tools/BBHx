@@ -17,16 +17,10 @@ readme = "README.md"
 
 maintainers = [
   { name = "Michael Katz", email = "mikekatz04@gmail.com" },
-  { name = "Christian Chapman-Bird", email = "c.chapmanbird@gmail.com" },
 ]
 
 authors = [
   { name = "Michael Katz" },
-  { name = "Lorenzo Speri" },
-  { name = "Christian Chapman-Bird" },
-  { name = "Alvin J. K. Chua" },
-  { name = "Niels Warburton" },
-  { name = "Scott Hughes" },
 ]
 requires-python = ">=3.9"
 
