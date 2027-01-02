@@ -50,7 +50,7 @@ lookup (`SOBBHLookupRouter`).
 | `src/bbhx/mbhtdionfly.py` | `MBHTDIonFly`: time-domain MBH TDI on the fly (phentax amp/phase + `lisatools.response.tdionfly.TDTDIonTheFly`). |
 | `src/bbhx/sobbhtdionfly.py` | `SOBBHTDIonFly`: time-domain SOBBH TDI on the fly (PN amp/phase from `lisatools.sources.sobbh.waveform.SOBBHWaveform`). |
 | `src/bbhx/sobbhcomps.py` | `SOBBHWDMComputations`: thin routing subclass of `lisatools.chunked_het.WDMComputationsBase` for the SOBBH chunked-heterodyne likelihood. |
-| `src/bbhx/jax/sources/sobbh.py` | `JaxSOBBHSource`: JAX PN amp/phase/frequency source; loads a `sobbhtaylert3.py` prototype at first use (not in BBHx; `$SOBBH_TAYLOR_T3_PATH`, LAT keeps `scripts/sobbh/sobbhtaylert3.py`). |
+| `src/bbhx/jax/` | The JAX backend `bbhx_jax` (`backend.py`): the source (`sources/sobbh.py`, `JaxSOBBHSource`) and the classes with the C++ interface (`wrappers.py`). The kernels are in LAT (`lisatools.jax`). |
 | `src/bbhx/utils/` | `parallelbase.py` (`BBHxParallelModule`), `transform.py` (SSB <-> LISA frame maps, sky-mode transform, `mT_q` with `q = m2/m1`), `constants.py` (from `lisaconstants`), `exceptions.py`. |
 | `src/bbhx/cutils/__init__.py` | `BBHxBackendMethods` / `BBHxBackend` / `BBHx{Cpu,Cuda11x,Cuda12x,Cuda13x}Backend`: compose LAT's `LISAToolsBackend` with BBHx-native symbols. |
 | `src/bbhx/cutils/` (native) | `.hh`/`.cu` kernels + the `binding_bbhx.{hpp,cxx}` nanobind module (`cbbhx`) + `CMakeLists.txt`; `constants.h` reads the generated `lisaconstants_values.h`. |
@@ -126,9 +126,9 @@ front end `lisatools.response.tdionfly.SOBBHTDIonTheFly` runs on a `bbhx_<flavor
 (it uses `SOBBHTDIonTheFlyWrap`).
 
 `JaxSOBBHSource(lisatools.jax.response.base.JaxAmpPhaseSource)` is the JAX-side mirror of
-the C++ `SOBBHTDIonTheFly` PN physics. Both are meant to come from the same prototype
-(`sobbhtaylert3.py`), but the JAX class stores `t_ref` without applying it, so the two
-disagree for `t_ref != 0`.
+the C++ `SOBBHTDIonTheFly` PN physics, with the series of
+`lisatools.sources.sobbh.waveform`. `jax/wrappers.py` gives it the interface of the C++
+classes, over LAT's generic JAX kernels; `tests/test_jax_backend.py` compares the two.
 
 ## 4. Public API / entry points
 
@@ -163,8 +163,7 @@ disagree for `t_ref != 0`.
   (`q = m2/m1 <= 1`; LAT's stock MBH basis uses `Q = m1/m2 >= 1`), `modpi` / `mod2pi`.
 - **`bbhx.get_backend(name)` / `bbhx.has_backend(name)`**: backend resolution (see §5).
   `bbhx.get_first_backend` does not work as written (see §7).
-- **`bbhx.jax.sources.JaxSOBBHSource(t_ref)`**: JAX SOBBH source (needs `jax` and
-  `sobbhtaylert3.py`).
+- **`bbhx.jax.sources.JaxSOBBHSource(t_ref)`**: JAX SOBBH source (needs `jax`).
 - Low-level building blocks (`PhenomHMAmpPhase`, `LISATDIResponse`, `TemplateInterpFD`)
   are importable directly for custom pipelines (used e.g. in
   `tests/test_bbhx.py::test_phenom_hm`).
@@ -178,8 +177,10 @@ disagree for `t_ref != 0`.
   picks the first loadable of `cuda13x`, `cuda12x`, `cuda11x`, `cpu`. The exception is
   `NewHeterodynedLikelihood`, which defines no `supported_backends`, so `None` raises
   `NotImplementedError`.
-- Native code is CPU C++ / CUDA C++ only. BBHx registers no JAX backend.
-  `bbhx.jax.sources.sobbh` is the one JAX source.
+- `bbhx_jax` (`jax/backend.py`) is registered by name in `bbhx/__init__.py`, and JAX is
+  imported when it is first asked for. It has the SOBBH signal on the fly and the
+  chunked-het likelihood, and the derivatives (`get_ll_grad_wdm`, `hessian_wdm`), which
+  C++ does not have. Every other slot raises `NotImplementedError` when it is used.
 - The nanobind module is `cbbhx`, built per backend flavor as
   `bbhx_backend_{cpu,cuda11x,cuda12x,cuda13x}.cbbhx` (the GPU one is named after the CUDA
   toolkit's major version). It exposes:
@@ -268,9 +269,9 @@ disagree for `t_ref != 0`.
   and the `LISAanalysistools/global_fit_input/*mbh*` compatibility stubs.
 
 `globalfit/{generatefuncs,plot,buildcatalog}.py` carry only commented-out bbhx imports. No
-other LISA Analysis Tools repo (GBGPU, FastEMRIWaveforms, Eryn, lisa-on-gpu) imports
-`bbhx`. GBGPU's `SOBBHTDIonTheFlyWrapJAX` (`gbgpu/jax/wrappers.py`) imports a
-`gbgpu.jax.sources.sobbh` module that does not exist. LATW uses
+other LISA Analysis Tools repo (GBGPU, FastEMRIWaveforms, Eryn, lisa-on-gpu) needs
+`bbhx`; GBGPU's `SOBBHTDIonTheFlyWrapJAX` (`gbgpu/jax/wrappers.py`) imports
+`bbhx.jax.sources.sobbh` when it is made. LATW uses
 `bbhx.likelihood.HeterodynedLikelihood` in `tutorials/further/X4_MBHB_MCMC.ipynb`.
 
 ## 7. Non-obvious invariants / gotchas
@@ -322,8 +323,7 @@ other LISA Analysis Tools repo (GBGPU, FastEMRIWaveforms, Eryn, lisa-on-gpu) imp
 - **SOBBH chunked-het param order** (`sobbhcomps.py`, matches `SOBBHTDIonTheFly`):
   `(m1, m2, s1, s2, distance, f_low, phi_c, inc, psi, lam, beta)`, 11 params. The
   `f0` / carrier-frequency column is index 5 (`_F0_PARAM_INDEX`), unlike GB's 9-param
-  layout. `SOBBHWDMComputations` inherits a `supported_backends` list with a `bbhx_jax`
-  entry, but BBHx registers no JAX backend.
+  layout.
 - **`NewHeterodynedLikelihood`** is GPU-only. It supports single-mode templates only, and `reference_d_d` is indexed
   by reference index (correct only for one-to-one reference / data mapping).
 - **Docs build imports:** `docs/source/user/sobbh.rst` autodocs `JaxSOBBHSource`, which needs
@@ -340,7 +340,8 @@ other LISA Analysis Tools repo (GBGPU, FastEMRIWaveforms, Eryn, lisa-on-gpu) imp
 | MBH time-domain TDI-on-the-fly | `src/bbhx/mbhtdionfly.py` (LAT builder: `lisatools/globalfit/stock/erebor/wrappers.py`) |
 | SOBBH time-domain TDI-on-the-fly | `src/bbhx/sobbhtdionfly.py` |
 | SOBBH PN source physics (C++) | `src/bbhx/cutils/sobbh_tdi_on_the_fly.{hh,cu}` (`SOBBHTDIonTheFly::sobbh_{amplitude,phase,f,fdot}`) |
-| SOBBH PN source physics (JAX) | `src/bbhx/jax/sources/sobbh.py` + the `sobbhtaylert3.py` prototype (LAT `scripts/sobbh/`) |
+| SOBBH PN source physics (JAX) | `src/bbhx/jax/sources/sobbh.py`; the series are in LAT `lisatools/sources/sobbh/waveform.py` |
+| JAX backend | `src/bbhx/jax/backend.py`, `src/bbhx/jax/wrappers.py`; the kernels are in LAT `lisatools/jax/` |
 | SOBBH chunked-heterodyne likelihood (Python routing) | `src/bbhx/sobbhcomps.py` |
 | SOBBH chunked-het / signal-het kernels (C++) | `src/bbhx/cutils/sobbh_tdi_on_the_fly.{hh,cu}` (`SOBBHComputationGroup`) |
 | SSB <-> LISA frame maps, sky modes, mass ratio | `src/bbhx/utils/transform.py`, `tests/test_frame_transform.py` |
