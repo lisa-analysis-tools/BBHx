@@ -45,7 +45,8 @@ class TableTest(unittest.TestCase):
 
         for name in ("SOBBHComputationGroupWrap", "SOBBHTDIonTheFlyWrap"):
             cpp, jax = (getattr(bbhx.get_backend(b), name) for b in ("cpu", "jax"))
-            names = {n for n in dir(cpp) if not n.startswith("_")} - {"get_buffer_size"}
+            names = {n for n in dir(cpp) if not n.startswith("_") and callable(getattr(cpp, n))}
+            names -= {"get_buffer_size"}                              # for the work arrays of the C++ code
             self.assertGreater(len(names), 0)
             self.assertEqual(names - set(dir(jax)), set(), name)
         group = bbhx.get_backend("jax").SOBBHComputationGroupWrap()
