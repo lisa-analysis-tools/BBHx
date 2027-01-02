@@ -109,6 +109,18 @@ class SameNumbersTest(unittest.TestCase):
                 np.testing.assert_array_equal(a == 0.0, b == 0.0)
                 np.testing.assert_allclose(b, a, rtol=0, atol=1e-6 * np.abs(a).max())
 
+    def test_the_source_alone(self):
+        """The reference time, and nothing after the merger."""
+        from bbhx.jax.sources.sobbh import JaxSOBBHSource
+
+        source, near = JaxSOBBHSource(T_START), self.params[0].copy()
+        near[5] = 0.3                    # merges within the day
+        self.assertAlmostEqual(float(source.f(T_START, near)), 0.3, places=6)
+        self.assertAlmostEqual(float(source.phase(T_START, near)), 2 * near[6] + np.pi, places=9)
+        for quantity in (source.amplitude, source.phase, source.f):
+            self.assertNotEqual(float(quantity(T_START + 1e3, near)), 0.0)
+            self.assertEqual(float(quantity(T_START + 1e6, near)), 0.0)
+
     def test_inner_products(self):
         remove = self.params.copy()
         remove[:, 0] *= 1.00001
